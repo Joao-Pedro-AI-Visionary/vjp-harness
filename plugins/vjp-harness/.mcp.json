@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "context7": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/bin/npx-mcp.mjs",
+        "@upstash/context7-mcp@3.2.0"
+      ]
+    },
+    "chrome-devtools": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/bin/npx-mcp.mjs",
+        "chrome-devtools-mcp@1.10.1"
+      ]
+    }
+  }
+}

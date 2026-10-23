@@ -178,6 +178,39 @@ test('modo global (HOME temporário): ~/.codex/AGENTS.md, GEMINI.md, HARNESS.md 
   if (process.platform !== 'win32') assert.ok(fs.statSync(path.join(home, '.agents/skills/prepush/scripts/gate.sh')).mode & 0o100, 'script de skill segue executável');
 });
 
+test('modo global: opencode, mimo, kilo e qwen recebem as regras só se a CLI estiver instalada', onlyRepo, () => {
+  const home = tmp('home-clis');
+  for (const d of ['.config/opencode', '.config/kilo', '.qwen']) fs.mkdirSync(path.join(home, d), { recursive: true });
+  fs.writeFileSync(path.join(home, '.qwen/QWEN.md'), '## Qwen Added Memories\n- prefiro pt-BR\n');
+  applyOps(planGlobal(core, REPO, home));
+  for (const f of ['.config/opencode/AGENTS.md', '.config/kilo/AGENTS.md', '.qwen/QWEN.md']) {
+    assert.ok(fs.readFileSync(path.join(home, f), 'utf8').includes(core.manifest.sentinel), f);
+  }
+  assert.ok(fs.readFileSync(path.join(home, '.qwen/QWEN.md'), 'utf8').startsWith('## Qwen Added Memories\n- prefiro pt-BR\n'), 'memória do qwen preservada');
+  assert.ok(!fs.existsSync(path.join(home, '.config/mimocode')), 'não cria pasta de CLI que não está instalada');
+  assert.equal(applyOps(planGlobal(core, REPO, home), { check: true }).changed.length, 0);
+});
+
+test('modo global com skipClaude: nada em ~/.claude (o Claude recebe tudo pelo plugin)', onlyRepo, () => {
+  const home = tmp('home-skip');
+  const ops = planGlobal(core, REPO, home, { skipClaude: true });
+  assert.ok(ops.every((o) => !o.path.startsWith(path.join(home, '.claude'))), 'nenhum destino em ~/.claude');
+  assert.ok(ops.some((o) => o.path === path.join(home, '.agents/skills/prepush/SKILL.md')), 'as outras CLIs continuam recebendo');
+});
+
+test('modo global com onlyInstalled: não cria ~/.codex nem ~/.gemini de CLI ausente', onlyRepo, () => {
+  const home = tmp('home-only');
+  fs.mkdirSync(path.join(home, '.codex'));
+  const ops = planGlobal(core, REPO, home, { skipClaude: true, onlyInstalled: true });
+  assert.ok(ops.every((o) => !o.path.startsWith(path.join(home, '.gemini'))), 'Gemini ausente fica de fora');
+  assert.ok(ops.some((o) => o.path === path.join(home, '.codex/AGENTS.md')), 'Codex presente recebe');
+
+  const soClaude = tmp('home-so-claude');
+  fs.mkdirSync(path.join(soClaude, '.claude'));
+  const vazio = planGlobal(core, REPO, soClaude, { skipClaude: true, onlyInstalled: true });
+  assert.deepEqual(vazio.map((o) => path.relative(soClaude, o.path)), [], 'só Claude Code: nada fora do plugin');
+});
+
 test('modo global não toca ~/AGENTS.md que não é do harness', onlyRepo, () => {
   const home = tmp('home2');
   fs.writeFileSync(path.join(home, 'AGENTS.md'), 'arquivo do usuário\n');

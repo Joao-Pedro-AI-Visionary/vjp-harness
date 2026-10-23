@@ -1,0 +1,19 @@
+{
+  "name": "vjp-harness",
+  "version": "2.3.0",
+  "description": "Método V-JP: teste verde manda sobre LLM. Regras, portões (prepush, test-gate, pr-review), agentes por papel e MCPs pinados.",
+  "author": {
+    "name": "João Pedro (V-JP)",
+    "url": "https://github.com/Joao-Pedro-AI-Visionary"
+  },
+  "homepage": "https://github.com/Joao-Pedro-AI-Visionary/vjp-harness",
+  "repository": "https://github.com/Joao-Pedro-AI-Visionary/vjp-harness",
+  "license": "MIT",
+  "keywords": [
+    "harness",
+    "tdd",
+    "quality-gates",
+    "agents",
+    "pt-br"
+  ]
+}

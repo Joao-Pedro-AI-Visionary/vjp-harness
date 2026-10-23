@@ -12,7 +12,10 @@
  *                          (projeto-novo), .codex/hooks.json (merge), .codex/config.toml,
  *                          .codex/vjp-cli.json, regras AGY/Cursor de CLI, hook SessionStart,
  *                          .harness/core/
- *   --global [--home <d>]  máquina: ~/.codex/AGENTS.md, ~/.claude/HARNESS.md, ~/.gemini/GEMINI.md
+ *   --global [--home <d>]  máquina: ~/.codex/AGENTS.md, ~/.claude/HARNESS.md, ~/.gemini/GEMINI.md,
+ *                          ~/.config/{opencode,mimocode,kilo}/AGENTS.md e ~/.qwen/QWEN.md (se a CLI existir);
+ *                          --skip-claude deixa ~/.claude de fora (Claude Code pelo plugin);
+ *                          --only-installed não cria ~/.codex nem ~/.gemini de CLI ausente
  *                          (+ ~/AGENTS.md legado se já for nosso) e fan-out das skills para
  *                          ~/.claude/skills, ~/.agents/skills, ~/.gemini/config/skills,
  *                          ~/.gemini/antigravity-cli/skills
@@ -286,12 +289,35 @@ export function planProject(core, target, { repoRoot = null } = {}) {
   return ops;
 }
 
-export function planGlobal(core, repoRoot, home) {
+// skipClaude: o Claude Code recebe regras, skills e hooks pelo plugin (plugins/vjp-harness);
+// gravar também em ~/.claude listaria cada skill duas vezes no contexto.
+// onlyInstalled: Codex e Gemini/AGY só recebem se a pasta de config já existe (instalador público).
+export function planGlobal(core, repoRoot, home, { skipClaude = false, onlyInstalled = false } = {}) {
+  const fora = [];
+  if (skipClaude) fora.push('.claude');
+  if (onlyInstalled) {
+    const tem = (d) => fs.existsSync(path.join(home, d));
+    for (const d of ['.codex', '.gemini']) if (!tem(d)) fora.push(d);
+    // ~/.agents/skills é lido por Codex, opencode, mimo, kilo e qwen; sem nenhum deles, fica de fora.
+    if (!['.codex', '.config/opencode', '.config/mimocode', '.config/kilo', '.qwen'].some(tem)) fora.push('.agents');
+    // ~/.vjp-harness/hooks só serve ao hook SessionStart do Codex e do Claude via settings.
+    if (!tem('.codex') && (skipClaude || !tem('.claude'))) fora.push('.vjp-harness');
+  }
+  return planGlobalTodos(core, repoRoot, home).filter((o) => !fora.some((d) => o.path.startsWith(path.join(home, d))));
+}
+
+function planGlobalTodos(core, repoRoot, home) {
   const ops = [];
   const bundle = renderBundle(core);
   ops.push({ path: path.join(home, '.claude/HARNESS.md'), kind: 'file', content: bundle });
   ops.push({ path: path.join(home, '.codex/AGENTS.md'), kind: 'block', inner: bundle.replace(/\n$/, '') });
   ops.push({ path: path.join(home, '.gemini/GEMINI.md'), kind: 'block', inner: bundle.replace(/\n$/, '') });
+  // opencode e derivados (mimo, kilo) leem <config>/AGENTS.md e só caem no ~/.claude/CLAUDE.md sem ele,
+  // sem expandir @imports; o qwen lê ~/.qwen/QWEN.md (também a memória dele: bloco preserva o resto).
+  // Só onde a CLI está instalada: pasta de config existente.
+  for (const [dir, file] of [['.config/opencode', 'AGENTS.md'], ['.config/mimocode', 'AGENTS.md'], ['.config/kilo', 'AGENTS.md'], ['.qwen', 'QWEN.md']]) {
+    if (fs.existsSync(path.join(home, dir))) ops.push({ path: path.join(home, dir, file), kind: 'block', inner: bundle.replace(/\n$/, '') });
+  }
   // ~/AGENTS.md: legado da v1 (Codex NÃO lê este caminho). Só atualiza se já for nosso.
   const legacy = path.join(home, 'AGENTS.md');
   if (fs.existsSync(legacy)) {
@@ -399,6 +425,8 @@ function parseArgs(argv) {
     else if (k === '--global') a.mode = 'global';
     else if (k === '--target') { a.mode = 'project'; a.target = val(); }
     else if (k === '--home') a.home = val();
+    else if (k === '--skip-claude') a.skipClaude = true;
+    else if (k === '--only-installed') a.onlyInstalled = true;
     else if (k === '--core') a.core = val();
     else if (k === '--repo-root') a.repoRoot = val();
     else if (k === '--check') a.check = true;
@@ -434,7 +462,7 @@ export function main(argv = process.argv.slice(2), scriptDir = path.dirname(file
       ops = planRepo(core, lay.repoRoot);
     } else if (mode === 'global') {
       if (!lay.repoRoot) throw new Error('--global exige a raiz do vjp-harness (skills em machine/export/skills)');
-      ops = planGlobal(core, lay.repoRoot, path.resolve(args.home || os.homedir()));
+      ops = planGlobal(core, lay.repoRoot, path.resolve(args.home || os.homedir()), { skipClaude: !!args.skipClaude, onlyInstalled: !!args.onlyInstalled });
     } else {
       const target = path.resolve(args.target || lay.installedTarget || '');
       if (!args.target && !lay.installedTarget) throw new Error('modo projeto exige --target <dir>');
