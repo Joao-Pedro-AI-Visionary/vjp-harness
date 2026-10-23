@@ -86,7 +86,10 @@ function opencodeFile(dir, nome) {
   return path.join(dir, `${nome}.json`);
 }
 
-export function planMcp(home, servers, platform = process.platform) {
+export function planMcp(home, todos, platform = process.platform) {
+  // "so": ["claude"] = só no plugin, onde as ferramentas entram sob demanda. As CLIs daqui
+  // carregam todas as ferramentas de MCP em toda requisição.
+  const servers = Object.fromEntries(Object.entries(todos).filter(([, s]) => !s.so || s.so.includes('outras')));
   for (const [n, s] of Object.entries(servers)) {
     if (!VERSAO_EXATA.test(s.package || '')) throw new Error(`MCP ${n}: informe pacote@versão exata (${s.package})`);
   }

@@ -12,7 +12,9 @@ Um comando (`node instalar.mjs`) leva o harness a todas as CLIs instaladas, em W
   - Regras entram por hook SessionStart em partes de até 9.500 caracteres. O Claude Code 2.1.309 entrega inline até 10.000 por hook; acima disso manda só uma prévia. Medido.
   - O hook se cala quando o `CLAUDE.md` já traz a sentinela, para não cobrar as regras duas vezes.
   - Nas skills, `~/.claude/skills/<skill>/` vira `${CLAUDE_SKILL_DIR}/`.
-- `template/tools/mcp-sync.js` + `template/config/mcp-global.json`: lista única de MCPs pinados (context7 3.2.0, chrome-devtools 1.10.1) levada a Codex, Gemini, qwen, Cursor, opencode, mimo e kilo, no formato de cada um. Só acrescenta o que falta e não reescreve JSONC com comentário.
+- `template/tools/mcp-sync.js` + `template/config/mcp-global.json`: lista única de MCPs pinados levada a Codex, Gemini, qwen, Cursor, opencode, mimo e kilo, no formato de cada um. Só acrescenta o que falta e não reescreve JSONC com comentário.
+  - context7 3.2.0 vai para todas as CLIs.
+  - chrome-devtools 1.10.1 é `"so": ["claude"]` e fica só no plugin. O Claude Code carrega as ferramentas de MCP sob demanda; as outras CLIs carregam todas em toda requisição.
 - `sync-rules --global` grava as regras também em `~/.config/{opencode,mimocode,kilo}/AGENTS.md` e `~/.qwen/QWEN.md` quando a CLI existe. Sem isso elas caíam no `~/.claude/CLAUDE.md`, que não expande `@imports`.
 - `sync-rules --global --skip-claude --only-installed`: as opções do instalador público. Com `--only-installed`, só recebem arquivos `~/.codex`, `~/.gemini`, `~/.agents` (se alguma CLI que o lê existir) e `~/.vjp-harness` quando há quem os use.
 

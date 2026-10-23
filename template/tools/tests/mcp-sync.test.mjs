@@ -98,6 +98,14 @@ test('--check com CLI pulada não sai verde (unknown ≠ green)', () => {
   assert.equal(silence(() => main(['--check', '--home', home])), 1);
 });
 
+test('servidor marcado "so": ["claude"] fica fora das outras CLIs (custo de contexto)', () => {
+  const home = tmp();
+  fs.mkdirSync(path.join(home, '.config/opencode'), { recursive: true });
+  const servers = { context7: SERVERS.context7, 'chrome-devtools': { ...SERVERS['chrome-devtools'], so: ['claude'] } };
+  const o = planMcp(home, servers, 'linux').find((x) => x.cli === 'opencode');
+  assert.deepEqual(o.novos, ['context7']);
+});
+
 test('main --check acusa servidor faltando e passa depois de aplicado', () => {
   const home = tmp();
   fs.mkdirSync(path.join(home, '.cursor'));
