@@ -2,6 +2,19 @@
 
 Formato: versão · data · o que mudou. Histórico anterior à v2: `README.md` (Novidades), `machine/MACHINE.md` §6 e o `git log`.
 
+## 2.4.0 — 2026-10-23 — tudo o que roda na máquina do autor, noutra máquina
+
+### Novo
+- `template/tools/skills-terceiros.js` + `template/config/skills-terceiros.json`: HyperFrames (11 skills), ui-ux-pro-max e impeccable instalados do upstream, no commit fixado.
+  - Os commits foram escolhidos por baterem byte a byte com a máquina do autor (impeccable 4.0.4; o upstream já tem 4.7.0).
+  - Busca rasa, só do commit; skill sem marcador não é sobrescrita; o `--check` acusa versão errada.
+  - O caminho do script do ui-ux-pro-max vira o da pasta instalada, em vez do `C:\Users\…` de antes.
+- `instalar.mjs`: etapa 3/4 das skills de terceiros e `--privado <usuario@host:/caminho.git>` para o plugin privado por SSH, com checagem prévia de acesso.
+- Plugin público ganha `vjp-adversarial-verifier` e `vjp-tdd-library`.
+
+### Limitações conhecidas
+- O `prepush` do pacote ainda é o antigo, de 298 linhas. A versão 1.23.0 só existe instalada na máquina do autor, e copiar exige o modo manutenção do gate.
+
 ## 2.3.0 — 2026-10-23 — instalação em qualquer CLI e plugin do Claude Code
 
 Um comando (`node instalar.mjs`) leva o harness a todas as CLIs instaladas, em Windows, macOS e Linux.

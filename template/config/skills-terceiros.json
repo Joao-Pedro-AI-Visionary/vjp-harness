@@ -1,0 +1,36 @@
+{
+  "_comment": "Skills de terceiros instaladas por skills-terceiros.js direto do repositório original, no commit fixado (R6: nada de última versão implícita). Para atualizar: escolha o commit novo, troque aqui e rode node template/tools/skills-terceiros.js. Commits escolhidos em 23/10/2026 por baterem byte a byte com o que roda na máquina do autor.",
+  "fontes": [
+    {
+      "_nota": "HyperFrames (HeyGen), Apache 2.0. Commit de 20/10/2026.",
+      "repo": "https://github.com/heygen-com/hyperframes.git",
+      "commit": "6590d5670e976ec65c3f972439a15cbe34067f82",
+      "skills": {
+        "hyperframes": "skills/hyperframes",
+        "hyperframes-animation": "skills/hyperframes-animation",
+        "hyperframes-audio": "skills/hyperframes-audio",
+        "hyperframes-cli": "skills/hyperframes-cli",
+        "hyperframes-core": "skills/hyperframes-core",
+        "hyperframes-creative": "skills/hyperframes-creative",
+        "hyperframes-keyframes": "skills/hyperframes-keyframes",
+        "hyperframes-registry": "skills/hyperframes-registry",
+        "hyperframes-studio": "skills/hyperframes-studio",
+        "media-use": "skills/media-use",
+        "general-video": "skills/general-video"
+      }
+    },
+    {
+      "_nota": "UI/UX Pro Max (nextlevelbuilder). Commit de 22/10/2026. O SKILL.md chama o script pelo caminho do plugin; fora de plugin vira o caminho da pasta instalada.",
+      "repo": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git",
+      "commit": "076a2b3a31394ad788afaa71f55d0bf789e7b3ec",
+      "skills": { "ui-ux-pro-max": ".claude/skills/ui-ux-pro-max" },
+      "troca": [["python \"${CLAUDE_PLUGIN_ROOT}/.claude/skills/ui-ux-pro-max/", "python3 \"{DIR}/"]]
+    },
+    {
+      "_nota": "Impeccable (pbakaus), Apache 2.0, versão 4.0.4 (03/08/2026). Há 4.7.0 no upstream; subir é decisão à parte.",
+      "repo": "https://github.com/pbakaus/impeccable.git",
+      "commit": "e2761cae80ec90986c642739c7b42bc387e2d580",
+      "skills": { "impeccable": ".claude/skills/impeccable" }
+    }
+  ]
+}

@@ -10,7 +10,7 @@
       "name": "vjp-harness",
       "source": "./plugins/vjp-harness",
       "description": "Método V-JP: teste verde manda sobre LLM. Regras, portões (prepush, test-gate, pr-review), agentes por papel e MCPs pinados.",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "license": "MIT"
     }
   ]

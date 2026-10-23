@@ -6,11 +6,14 @@
  *   node instalar.mjs              # instala
  *   node instalar.mjs --dry-run    # só mostra o plano
  *   node instalar.mjs --check      # confere se está tudo em dia (sai 1 se não)
+ *   node instalar.mjs --privado <usuario@host:/caminho.git>   # também o plugin privado, por SSH
  *
  * O que faz, por CLI detectada (pasta de config existente):
  *   regras + skills  sync-rules --global --skip-claude   Codex, Gemini/AGY, opencode, mimo, kilo, qwen
  *   MCPs pinados     mcp-sync                            Codex, Gemini, qwen, Cursor, opencode, mimo, kilo
+ *   skills terceiros skills-terceiros (commit fixado)    HyperFrames, ui-ux-pro-max, impeccable
  *   Claude Code      plugin vjp-harness@vjp              regras, skills, agentes, hooks e MCPs num pacote só
+ *   (opcional)       plugin vjp-privado                  skills privadas, só por SSH
  * Nada aqui grava chave, sobrescreve servidor MCP da pessoa ou cria pasta de CLI que ela não usa.
  * Saída: 0 ok · 1 algo faltando (--check) ou falhou · 2 erro de uso.         — João Pedro (V-JP)
  */
@@ -23,6 +26,7 @@ import { fileURLToPath } from 'url';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const TOOLS = path.join(ROOT, 'template', 'tools');
 const PLUGIN = 'vjp-harness@vjp';
+const PRIVADO = 'vjp-privado@vjp-privado';
 
 // CLI → pasta de config (o que os sincronizadores olham) e binário (só para avisar "abra uma vez").
 export const CLIS = [
@@ -38,10 +42,10 @@ export const CLIS = [
 
 const VERSAO = fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim();
 
-// Versão do plugin instalado segundo "claude plugin list" (bloco "❯ nome@mkt" + "Version: x").
-function instalada() {
+// Versão de um plugin instalado segundo "claude plugin list" (bloco "❯ nome@mkt" + "Version: x").
+function instalada(plugin = PLUGIN) {
   const r = spawnSync('claude plugin list', { encoding: 'utf8', shell: true });
-  const m = (r.stdout || '').match(new RegExp(`${PLUGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\n\\s*Version:\\s*(\\S+)`));
+  const m = (r.stdout || '').match(new RegExp(`${plugin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\n\\s*Version:\\s*(\\S+)`));
   return m ? m[1] : null;
 }
 
@@ -64,7 +68,10 @@ function rodar(cmd, args, { mostrar = true } = {}) {
 function main(argv = process.argv.slice(2)) {
   const dry = argv.includes('--dry-run');
   const check = argv.includes('--check');
-  const desconhecida = argv.find((a) => !['--dry-run', '--check'].includes(a));
+  const iPriv = argv.indexOf('--privado');
+  const privado = iPriv >= 0 ? argv[iPriv + 1] : null;
+  if (iPriv >= 0 && !/^[^\s@]+@[^\s:]+:\S+\.git$/.test(privado || '')) { console.error('instalar: --privado exige usuario@host:/caminho.git (o Claude Code não aceita ssh://)'); return 2; }
+  const desconhecida = argv.find((a, i) => !['--dry-run', '--check', '--privado'].includes(a) && !(iPriv >= 0 && i === iPriv + 1));
   if (desconhecida) { console.error(`instalar: opção desconhecida ${desconhecida}`); return 2; }
   if (Number(process.versions.node.split('.')[0]) < 18) { console.error('instalar: precisa de Node >= 18'); return 2; }
 
@@ -77,14 +84,18 @@ function main(argv = process.argv.slice(2)) {
   }
   let falhas = 0;
 
-  console.log('\n[1/3] Regras e skills (todas as CLIs menos o Claude Code)');
+  console.log('\n[1/4] Regras e skills (todas as CLIs menos o Claude Code)');
   falhas += rodar(process.execPath, [path.join(TOOLS, 'sync-rules.js'), '--global', '--skip-claude', '--only-installed', '--quiet', ...(dry ? ['--list'] : check ? ['--check'] : [])]) ? 1 : 0;
 
-  console.log('\n[2/3] MCPs pinados');
+  console.log('\n[2/4] MCPs pinados');
   if (dry) console.log(`  lista: ${path.join('template', 'config', 'mcp-global.json')} (rode --check para ver o que falta)`);
   else falhas += rodar(process.execPath, [path.join(TOOLS, 'mcp-sync.js'), ...(check ? ['--check'] : [])]) ? 1 : 0;
 
-  console.log('\n[3/3] Claude Code: plugin');
+  console.log('\n[3/4] Skills de terceiros (commit fixado)');
+  if (dry) console.log(`  lista: ${path.join('template', 'config', 'skills-terceiros.json')}`);
+  else falhas += rodar(process.execPath, [path.join(TOOLS, 'skills-terceiros.js'), '--quiet', ...(check ? ['--check'] : [])]) ? 1 : 0;
+
+  console.log('\n[4/4] Claude Code: plugin');
   const claude = clis.find((c) => c.bin === true && c.nome === 'Claude Code');
   if (!claude) console.log('  Claude Code não encontrado: pulado.');
   else if (dry) console.log(`  claude plugin marketplace add "${ROOT}" && claude plugin install ${PLUGIN}`);
@@ -98,6 +109,25 @@ function main(argv = process.argv.slice(2)) {
     falhas += rodar('claude', ['plugin', 'marketplace', 'add', ROOT]) && rodar('claude', ['plugin', 'marketplace', 'update', 'vjp']) ? 1 : 0;
     // install não troca versão de plugin já instalado; update sim.
     falhas += rodar('claude', ['plugin', instalada() ? 'update' : 'install', PLUGIN]) ? 1 : 0;
+  }
+
+  if (privado && claude) {
+    console.log('\n[+] Plugin privado (SSH)');
+    if (dry) console.log(`  claude plugin marketplace add "${privado}" && claude plugin install ${PRIVADO}`);
+    else if (check) {
+      const v = instalada(PRIVADO);
+      console.log(v ? `  ✔ ${PRIVADO} ${v}` : `  ✗ ${PRIVADO} ausente`);
+      falhas += v ? 0 : 1;
+    } else if (spawnSync('git', ['ls-remote', '--exit-code', privado, 'HEAD'], { stdio: 'ignore', timeout: 60000 }).status !== 0) {
+      // Máquina nova: chave SSH ausente ou servidor fora do known_hosts. Conectar uma vez confere a impressão digital.
+      const host = privado.split(':')[0];
+      console.log(`  ✗ sem acesso SSH a ${host}. Coloque a chave em ~/.ssh, conecte uma vez com: ssh ${host}`);
+      console.log('    (confira a impressão digital do servidor) e rode o instalador de novo.');
+      falhas += 1;
+    } else {
+      falhas += rodar('claude', ['plugin', 'marketplace', 'add', privado]) && rodar('claude', ['plugin', 'marketplace', 'update', 'vjp-privado']) ? 1 : 0;
+      falhas += rodar('claude', ['plugin', instalada(PRIVADO) ? 'update' : 'install', PRIVADO]) ? 1 : 0;
+    }
   }
 
   console.log(`

@@ -1,7 +1,7 @@
 # V-JP Harness
 
 > **Autor:** João Pedro (V-JP) · [github.com/Joao-Pedro-AI-Visionary](https://github.com/Joao-Pedro-AI-Visionary)
-> **Versão:** 2.3.0 (fonte: [`VERSION`](./VERSION); histórico em [`CHANGELOG.md`](./CHANGELOG.md)) · Licença MIT · *método de engenharia de software orientado a IA*
+> **Versão:** 2.4.0 (fonte: [`VERSION`](./VERSION); histórico em [`CHANGELOG.md`](./CHANGELOG.md)) · Licença MIT · *método de engenharia de software orientado a IA*
 
 Ecossistema de engenharia de software orientado a IA — empacotado para instalação **determinística** em qualquer projeto.
 
@@ -94,7 +94,17 @@ Garantias: o instalador não cria pasta de CLI que você não usa e não sobresc
 
 Custo de contexto: as regras (~23 mil caracteres) entram uma vez por sessão. No Claude Code vão em 3 partes, porque ele só entrega inline até 10.000 caracteres por hook. Skills e agentes custam só a descrição até serem usados. Se o seu `CLAUDE.md` já importa as regras, o plugin não as repete.
 
+Skills de terceiros (HyperFrames, ui-ux-pro-max, impeccable) vêm do repositório original de cada uma, no commit fixado em `template/config/skills-terceiros.json`. O código delas não é copiado para cá. Uma pasta de skill que você já tem, sem o marcador `.vjp-terceiros.json`, nunca é sobrescrita.
+
 Quem mantém: `plugins/vjp-harness/` é gerado. Edite as fontes (`core/`, `machine/export/skills/`, `template/agents/`, `template/config/mcp-global.json`) e rode `node template/tools/build-plugin.js`. O `--check` acusa drift.
+
+### Pacote privado (só o autor)
+
+Skills que citam clientes ficam no plugin `vjp-privado`, servido só por SSH. Noutra máquina (Mac incluso):
+
+1. Copie a chave do servidor para `~/.ssh/` com permissão `600` e conecte uma vez, conferindo a impressão digital: `ssh -i ~/.ssh/<chave> ubuntu@<servidor>`.
+2. Em `~/.ssh/config`, ligue a chave ao host (`Host <servidor>` · `User ubuntu` · `IdentityFile ~/.ssh/<chave>`). Sem isso, o git do Claude Code não acha a chave.
+3. `node instalar.mjs --privado ubuntu@<servidor>:/srv/git-privado/vjp-privado.git`. O formato `ssh://` não é aceito pelo Claude Code.
 
 ## Instalação por projeto
 
