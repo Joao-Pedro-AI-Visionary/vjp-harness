@@ -40,16 +40,19 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 
 # --- 3. Gate em camadas (skill /prepush) ------------------------------------
+# v1.22 (spec prepush-rigido): sem interruptor de config para desligar testes.
+# Camada obrigatória só sai com PREPUSH_EMERGENCIA="<motivo>" no ambiente de um
+# humano, e fica registrada em ~/.prepush-emergencias.log.
 GATE="$HOME/.claude/skills/prepush/scripts/gate.sh"
 if [ -f "$GATE" ]; then
   SKIP="estatico,cobertura"
-  [ "$(git config --get prepush.hook.testes || echo on)" = "off" ] && SKIP="$SKIP,testes"
+  [ -n "${PREPUSH_EMERGENCIA_SKIP:-}" ] && [ -n "${PREPUSH_EMERGENCIA:-}" ] && SKIP="$SKIP,$PREPUSH_EMERGENCIA_SKIP"
   say ""; say "▶ pre-push: gate mecânico do /prepush ($(basename "$REPO_ROOT"))"
   if bash "$GATE" --hook --skip="$SKIP" >/dev/null; then
     say "✔ gate verde — push liberado."; say ""; exit 0
   fi
-  say ""; say "✖ PUSH BLOQUEADO pelo gate. Rode /prepush no Claude para sincronizar e corrigir."
-  say "  Emergência (fica no seu nome): git push --no-verify"; say ""
+  say ""; say "✖ PUSH BLOQUEADO pelo gate. Rode /prepush no Claude: ele rebaseia, roda as camadas e mostra o que corrigir."
+  say "  Gate vermelho se corrige; não se afrouxa o comando nem a config do gate."; say ""
   exit 1
 fi
 
