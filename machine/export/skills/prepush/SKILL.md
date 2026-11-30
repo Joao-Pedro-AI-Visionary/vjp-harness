@@ -1,98 +1,104 @@
 ---
 name: prepush
-description: Gate de segurança e qualidade antes de QUALQUER push ou PR — pull/rebase obrigatório, varredura de segredos e dados pessoais (gitleaks), estático, suíte completa, depois os portões do harness V-JP (test-gate = testes da mudança com prova viva, pr-review = revisor cético) mais /code-review como segundo revisor e CodeRabbit CLI opcional, e só então push/PR. Use quando o usuário pedir para subir, dar push, abrir PR, "mandar pro remoto", "rodar o prepush", validar antes de subir, ou ao terminar qualquer trabalho que vá para uma branch compartilhada.
+description: Gate rígido de segurança e qualidade antes de QUALQUER push ou PR — pull/rebase obrigatório, segredos (gitleaks), estático, a aplicação SOBE (build + DI do Nest), suíte completa, integração contra Postgres descartável, colisão com o trabalho de outras pessoas, depois test-gate, pr-review e /code-review, e só então push/PR. Use quando o usuário pedir para subir, dar push, abrir PR, "mandar pro remoto", "rodar o prepush", validar antes de subir, ou ao terminar qualquer trabalho que vá para uma branch compartilhada.
 user-invocable: true
 ---
 
 # prepush — nada sobe sem passar pelas camadas
 
-Uma branch só vai para o remoto depois de atravessar, **nesta ordem**, as camadas abaixo. As camadas 0–5 são um script determinístico; as 6–8 são suas e reusam os portões que o harness V-JP já tem (`test-gate`, `pr-review`, `dial`, `prova-viva`). Cada camada bloqueada **para o fluxo**: corrija, reexecute a camada, siga. Nunca pule camada por conta própria — só o usuário pode, e a resposta final registra o que foi pulado e por quê.
+Uma branch só vai para o remoto depois de atravessar, **nesta ordem**, as camadas abaixo. As camadas 0–8 são um script determinístico; as 9–11 são suas e reusam os portões do harness V-JP (`test-gate`, `pr-review`, `dial`, `prova-viva`). Camada bloqueada **para o fluxo**: corrija o código, rode de novo, siga.
 
-Regras invioláveis:
-- **Pull antes de push, sempre.** A camada 1 faz `fetch` + `rebase` na base; conflito é resolvido à mão com o usuário olhando, nunca com `--force`.
-- **Nunca `git push --force`** nem `--no-verify`. Se o usuário pedir, explique o custo e peça confirmação explícita.
-- **Push em branch compartilhada** (`homol`, `develop`, `main`, `master`) exige confirmação do usuário na hora, mesmo com gate verde. Feature branch sobe direto quando ele já pediu.
-- Sem evidência, não está pronto (harness §8.5): a resposta final cola a saída real do gate, dos testes e da revisão.
-- Não spawne subagentes em paralelo daqui (máquina de 8 GB, §1.6). `/code-review` já roda em subagente próprio; espere ele terminar.
+## Por que é rígido (incidente de 12/09/2026)
 
-## Camada 0–5 · gate mecânico (script)
+No PR #129 do backend, o gate bloqueou o push três vezes. A sessão do agente reescreveu o comando de teste do gate (`.bsd/testcmd-unit.sh`) para rodar só um recorte, e o push passou. O código injetava um caso de uso que o módulo dono não exportava: passa em tsc, build e teste unitário, e só quebra quando o Nest sobe. O PR foi mergeado com a `homol` 8 commits à frente, o deploy caiu e foi revertido sem aviso, e derrubou junto o trabalho de outra pessoa. Spec: `vjp-harness/specs/prepush-rigido/spec.md`.
+
+## Regras invioláveis
+
+- **Gate vermelho = pare e leve ao usuário** com a saída real. Nunca mude o comando, a config (`git config prepush.*`, `core.hooksPath`), o `.bsd/testcmd*`, o gate, o hook ou os recibos para fazer um push passar. A guarda `guarda-gate.js` bloqueia isso; tentar contornar é falta grave.
+- **Nunca** `--no-verify`, `-c core.hooksPath`, `HUSKY=0`, `--skip` de camada obrigatória nem `PREPUSH_EMERGENCIA`. Emergência é decisão do humano, no terminal dele, e fica registrada em `~/.prepush-emergencias.log`.
+- **Pull antes de push, sempre.** A camada 1 faz `fetch` + `rebase`; conflito é resolvido com o usuário olhando, nunca com `--force`. `--force-with-lease` só na sua feature branch, depois de rebase.
+- **Repo de organização protegida** (`git config --global prepush.org-protegida`, gravado pelo `reinstall.sh` com `PREPUSH_ORGS_PROTEGIDAS`): push só em feature branch; PR para a base; **merge é humano, no GitHub, com CI verde**. Push direto em branch compartilhada (`homol`, `main`, `master`, `prod`, `develop`) e `gh pr merge` são bloqueados pela guarda. Sem organização configurada, a regra não se aplica.
+- **Revalidar antes do merge:** se a base andou desde o seu último push, rebase + `/prepush` de novo antes de pedir merge. O que foi testado precisa ser o que o merge vai produzir.
+- Sem evidência, não está pronto (harness §8.5): a resposta final cola a saída real do gate.
+- Não spawne subagentes em paralelo daqui (§1.6). `/code-review` já roda em subagente próprio; espere ele terminar.
+
+## Camadas 0–8 · gate mecânico (script)
 
 ```bash
 bash ~/.claude/skills/prepush/scripts/gate.sh [--base <branch>] [--json /tmp/prepush.json]
 ```
 
+Perfil detectado pelo gate: **nest** (`@nestjs/core`), **vite** (`vite`) ou **generico**. Em nest/vite a régua é do gate e `prepush.testcmd` é ignorado.
+
 | # | Camada | O que faz | Bloqueia? |
 |---|---|---|---|
-| 0 | contexto | branch, base (`prepush.base` → upstream → homol/develop/main/master), commits a subir. Busca a base por refspec explícito e avisa se o remoto está sem `remote.origin.fetch` (senão `origin/<base>` fica velho para sempre) | — |
-| 1 | sincronizar | `fetch`; se a branch não contém a base ou o upstream, **rebase**; conflito aborta e bloqueia; árvore suja só bloqueia quando precisa rebasear | sim |
-| 2 | segredos | `gitleaks` nos commits a subir + varredura interna (AWS, chave privada, GitHub, Google, Slack, Stripe, JWT, URL com senha, `password=`), `.env` entrando, **caminho de máquina pessoal** (`/home/fulano`, `C:\Users\fulano` — placeholders passam) | sim |
-| 3 | estático | `npm run typecheck/lint` se existirem; `npm audit` high+ em prod (aviso; `git config prepush.audit block` trava); `ruff` em Python | sim (audit: aviso) |
-| 4 | testes | `prepush.testcmd` → `hooks.testcmd` → `npm test` / `pytest` / `go test` — **suíte completa**, log em `$TMPDIR/prepush-<repo>/testes.log` | sim |
-| 5 | cobertura da mudança | lista arquivo alterado sem teste vizinho; com `.harness/tools/cbm.js` (harness ≥ 1.21) anexa o **raio de impacto** do grafo (símbolos mudados, quem os chama, specs que já os cobrem) — uma chamada, ~300 tokens, nunca bloqueia | aviso → camada 6 |
+| 0 | contexto | branch, base (`prepush.base` → upstream → homol/develop/main/master), commits a subir, perfil | — |
+| 1 | sync | `fetch`; branch que não contém `origin/<base>` ou o upstream → **rebase** (no hook: **bloqueio**) | sim |
+| 2 | segredos | `gitleaks` + varredura interna, `.env` entrando, caminho de máquina pessoal | sim |
+| 3 | estatico | typecheck/lint/audit (`prepush.lint off` para lint quebrado de repo alheio) | sim · pulado no hook |
+| 4 | sobe | nest: `prisma generate` → `build` → **DI do Nest** (`.github/scripts/verificar-di.js` do repo ou `verificar-di-nest.js` da skill) · vite: `build` | sim |
+| 5 | testes | nest: jest completo menos `*.integration.test.ts` · vite: `vitest run` com vitest, senão o script `test` do repo (ex.: `node --test`) · generico: `prepush.testcmd`/`npm test`/`pytest`/`go test` | sim, salvo pré-existente provado |
+| 6 | integracao | nest com Prisma: Postgres descartável (Docker, ou `wsl.exe docker` no Windows), `prisma migrate deploy`, `*.integration.test.ts` em 4 shards. Sem Docker ou banco que cai = **bloqueio de ambiente** | sim, salvo pré-existente provado |
+| 3b | contrato | Liga no repositório que tem `contratos/guardiao.json` em HEAD (nenhuma lista global; remover em relação à base = bloqueio). Roda o `backend-contract-guardian` na árvore de HEAD: matriz × consumidor × CRUD × tabela, auth, campos, formato de erro, borda, evidência real válida, defeitos, bloqueios, marcas de concluído e mudança sem teste. Também confere o schema: migração da base alterada, migração destrutiva e drift num Postgres descartável. Roda antes de `sobe`. No hook, o primeiro bloqueio encerra as camadas caras | sim |
+| 7 | colisao | arquivos desta branch que outra pessoa mudou na base nos últimos 14 dias, com autor e commit (`$TMPDIR/prepush-<repo>/colisao.txt`) | aviso → PR |
+| 8 | cobertura | arquivo alterado sem teste vizinho + raio de impacto (`cbm.js`) | aviso → camada 9 |
 
-Saída: relatório em stderr, `PREPUSH_RESULT=ok|bloqueado` em stdout, JSON opcional. Códigos: 0 ok, 1 bloqueado, 2 ambiente. Primeira publicação (sem base no remoto) varre toda a história.
+**Pré-existente é provado pelo gate, não alegado:** suíte vermelha é rodada num worktree de `origin/<base>`. Passa na base = falha **nova**, bloqueia. Falha nas duas = aviso com o nome, e vai para o PR. Base que não roda = bloqueia.
 
-**Suíte falhando na camada 4:** antes de dizer "pré-existente", **prove**: `git worktree add /tmp/base-<repo> origin/<base>`, rode só as suítes que falharam lá, compare. Falha que já existe na base vai ao usuário com nome da suíte e motivo; ele decide se aceita (`--skip=testes` não é decisão sua). Falha nova é sua para corrigir. Suíte que exige serviço ausente (Postgres, Redis) é "ambiente", diga isso.
+**Recibo por árvore:** camada verde grava `versão:tree` em `$TMPDIR/prepush-<repo>/recibos/` (12 h). O hook reaproveita o que o `/prepush` já provou para a mesma árvore; rebase invalida.
 
-## Camada 6 · testes da mudança → skill `test-gate`
+Saída: relatório em stderr, `PREPUSH_RESULT=ok|bloqueado` em stdout, JSON opcional. Códigos: 0 ok, 1 bloqueado, 2 uso/ambiente.
 
-Consulte o orçamento **antes** de reabrir a fábrica de specs:
+**Camada bloqueada por ambiente** (sem Docker, WSL reiniciou, banco caiu): diga isso ao usuário com a linha do log. Não é "teste quebrado" nem motivo para pular.
 
-```bash
-node .harness/tools/test-budget.js --status --json   # se existir
-```
+## Camada 9 · testes da mudança → skill `test-gate`
 
-Se `VJP_CODEX=1` / orçamento ligado **e** (`status` é `ESGOTADO` **ou** `runs >= 1` já consumido),
-**não** re-invoque `test-gate` para gerar/ajustar specs. Só valide o que já existe:
-`node .harness/tools/gates.js --feature <slug> --json` e o `.bsd/prova-viva.json` contra o HEAD.
-Prova viva verde → siga. Vermelha ou ausente → reporte o blocker e pare — sem write-test→fix-test.
+Se `~/.claude/skills/test-gate` existir, **invoque a Skill `test-gate`**: ela escreve os specs dos símbolos mudados, roda o comando mais estreito e deixa `.bsd/prova-viva.json` com o carimbo do `HEAD`. Com `.harness/`, o Dial decide: `node .harness/tools/dial.js --class <config|frontend|backend|db|migration|prod> --json` → `stages["test-gate"]`.
 
-Se `~/.claude/skills/test-gate` existir (harness ≥ 1.19) **e** o orçamento ainda cabe, **invoque a Skill `test-gate`**: ela detecta o runner do repo, escreve só os specs dos símbolos mudados, roda o comando mais estreito, teto de 2 tentativas (Codex: 1, ou `byLevel` do Dial), e deixa `.bsd/prova-viva.json` com o carimbo do `HEAD`. Se o projeto tem `.harness/`, o Dial decide se roda: `node .harness/tools/dial.js --class <config|frontend|backend|db|migration|prod> --json` → `stages["test-gate"]`. Classe `config` não roda; diga isso em uma linha.
+Sem a skill: para cada arquivo da camada 8 e cada comportamento novo do diff, escreva testes que **executam a interface pública** e afirmam comportamento observável. Proibido teste que só faz grep/snapshot do fonte. Depois rode o gate de novo. O teste da mudança **se soma** à suíte completa; nunca a substitui.
 
-Sem a skill: para cada arquivo da camada 5 e cada comportamento novo do diff, escreva testes que **executam a interface pública** e afirmam comportamento observável (entrada → saída, estado, efeito, modo de falha). Proibido teste que só faz grep/snapshot do fonte. Rode os novos, depois a camada 4 de novo.
+## Camada 10 · revisão adversarial → `pr-review` + `/code-review` (+ CodeRabbit)
 
-Opcional, só com o sim do usuário: TestSprite MCP (`mcp__TestSprite__*`) contra ambiente vivo (`git config prepush.e2eurl`) — é nuvem, custa crédito, manda o app para fora.
+Quem implementou não aprova o próprio código (§8.3):
 
-**Recibo:** se commitou depois do `test-gate`, o recibo morreu (`commit != HEAD` = vermelho). Reescreva-o depois do último commit. Confira: `node .harness/tools/gates.js --feature <slug> --json`.
+1. **Skill `pr-review`**: lê `.gbrain/lessons.md`/`decisions.md`, revisa `git diff origin/<base>...HEAD`, saída blocker/should-fix/nit com `file:line`. Rode sempre que a mudança toca auth, dinheiro, dado de cliente, contrato de API ou **módulo de outra pessoa** (camada 7).
+2. **`/code-review high`**. **Armadilha:** nesta máquina o nome `code-review` resolve para a skill do plugin GSD (exige `.planning/`). Se ela falar em "phase"/`REVIEW.md`, não rode: dispare um `Agent` general-purpose como revisor independente, só leitura, mesmo formato.
+3. **CodeRabbit CLI** (`cr review --base <base> --agent`) ou **Greptile CLI**, se instalados.
 
-## Camada 7 · revisão adversarial → `pr-review` + `/code-review` (+ CodeRabbit)
+Loop: blocker e segurança → corrija → gate de novo → rerevise. **Máximo 2 rodadas**; na terceira, pare e leve ao usuário.
 
-Quem implementou não aprova o próprio código (§8.3). Dois revisores de naturezas diferentes:
-
-1. **Skill `pr-review`** (harness): lê `.gbrain/lessons.md`/`decisions.md` antes do diff, revisa sobre `git diff origin/<base>...HEAD` sem worktree, saída blocker/should-fix/nit com `file:line`, teto de 10. Dial: roda a partir do nível 2 (`db`, `migration`, `prod`); abaixo disso rode mesmo assim quando a mudança toca auth, dinheiro, dado de cliente ou contrato de API — o `/prepush` é o momento de pagar esse custo.
-2. **`/code-review high`** (Skill `code-review`, subagente separado): pega lógica, borda e regressão que a checklist não lista. **Armadilha:** nesta máquina o nome `code-review` resolve para a skill do plugin GSD (revisão por fase, exige `.planning/`), não para o `/code-review` nativo. Se a skill carregada falar em "phase"/`REVIEW.md` do GSD, não rode: dispare um `Agent` general-purpose como revisor independente (sem o seu contexto de autor, só leitura, sem jest), com o mesmo formato blocker/should-fix/nit e `file:line`.
-3. **CodeRabbit CLI** se instalado (`cr review --base <base> --agent`, grátis 3/h) ou **Greptile CLI** (`greptile review --branch <base> --agent`): segunda opinião de outro fornecedor.
-
-Loop de correção: **blocker** e qualquer coisa de segurança → corrija → camada 4 de novo → rerevise. **Máximo 2 rodadas** (§2); se a terceira ainda tiver blocker, pare e leve ao usuário. Should-fix vai para a resposta; nits idem, não bloqueiam.
-**Não** volte à fábrica do `test-gate` (gerar spec novo) se o orçamento estiver esgotado ou o Codex já tiver consumido um run — a camada 7 só revisa e valida gates/prova-viva.
-
-PR grande ou área sensível: ofereça `/code-review ultra` (nuvem, US$ 5–20) — só com o sim do usuário.
-
-## Camada 8 · subir
+## Camada 11 · subir
 
 1. `.harness/` presente: `node .harness/tools/gates.js --feature <slug> --json` — `prova-viva` vermelho não sobe.
-2. Harness ativo e ambiente vivo: `integration-verifier` antes do push (front → API → DB).
-3. `git push -u origin <branch>` (o hook global roda o gate de novo; sem `--force`). Branch compartilhada: confirme antes.
-4. PR quando pedido ou quando a base é protegida por convenção: `gh pr create --base <base>` com corpo em 3 blocos (o que mudou · como validar · evidência) e o rodapé padrão da sessão.
-5. `git config prepush.ci watch` → `gh pr checks --watch`; CI vermelho é seu (volta à camada 4).
+2. `git push -u origin <branch>`. O hook global roda o gate de novo e reaproveita os recibos da mesma árvore.
+3. PR quando pedido: `gh pr create --base <base>` com o corpo em blocos:
+   - **O que mudou**
+   - **Como validar**
+   - **Evidência**: resumo do gate (camada · resultado)
+   - **Toca código de outros**: a lista da camada 7, mencionando cada autor como revisor (ou "nenhum")
+   - **Falhas pré-existentes**: as da camada 5/6 provadas na base (ou "nenhuma")
+   - rodapé padrão da sessão
+4. `gh pr checks --watch` quando houver CI; vermelho é seu (volta ao gate).
+5. **Não mergeie** em repo de organização protegida. Antes de pedir merge, confira se a base andou; se andou, rebase + `/prepush` + push.
 
 ## Flags do usuário
 
 | Pedido | Ação |
 |---|---|
-| `/prepush` | camadas 0–8 sem PR |
+| `/prepush` | camadas 0–11 sem PR |
 | `/prepush --pr` | idem + PR na base |
 | `/prepush --base <b>` | força a base |
-| `/prepush --sem-revisao` | pula camada 7 (registrar na resposta) |
-| `/prepush --so-gate` | só camadas 0–5, nada de IA |
-| `/prepush --instalar-hook` | `bash ~/.claude/skills/prepush/reinstall.sh` — skill + hook global (`core.hooksPath ~/.githooks`) que bloqueia push com branch atrás, segredo ou teste quebrado, mesmo fora do Claude |
+| `/prepush --sem-revisao` | pula a camada 10 (registrar na resposta) |
+| `/prepush --so-gate` | só camadas 0–8, nada de IA |
+| `/prepush --instalar-hook` | o **usuário** roda `bash ~/.claude/skills/prepush/reinstall.sh` (numa sessão do Claude só com `VJP_GATE_MANUTENCAO=1`): skill + hook global + guarda do agente |
 
 ## Resposta final (obrigatória — formato §8.5)
 
 1. **O que subiu** — branch, base, commits, PR (link).
-2. **Camadas** — tabela camada · resultado · evidência (linha real da saída). Pulada = por quem e por quê.
+2. **Camadas** — tabela camada · resultado · evidência (linha real da saída).
 3. **Revisão** — blockers corrigidos (`file:line`), should-fix e nits pendentes.
-4. **Prova viva** — `.bsd/prova-viva.json @ <commit>` ou "sem harness".
-5. **Não verificado** — o que ficou fora (ambiente ausente, suíte pré-existente falhando, ultra não rodado).
+4. **Colisão e pré-existentes** — o que foi citado no PR.
+5. **Prova viva** — `.bsd/prova-viva.json @ <commit>` ou "sem harness".
+6. **Não verificado** — o que ficou fora (ambiente, ultra não rodado).
 
 Ferramentas, instalação, config por repo e o levantamento de mercado: `reference/camadas-e-mercado.md`.
