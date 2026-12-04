@@ -31,6 +31,15 @@
       "repo": "https://github.com/pbakaus/impeccable.git",
       "commit": "e2761cae80ec90986c642739c7b42bc387e2d580",
       "skills": { "impeccable": ".claude/skills/impeccable" }
+    },
+    {
+      "_nota": "agent-desktop (vercel-labs), Apache 2.0, tag v1.2.0 (05/11/2026). Pareia com o binário npm agent-desktop@1.2.0 (registry.json): subir um sem o outro desalinha a skill da CLI. A skill do Windows cobre PowerShell/UI Automation.",
+      "repo": "https://github.com/vercel-labs/agent-desktop.git",
+      "commit": "2b0a7334fc111730454b726e6800aa41cdafc093",
+      "skills": {
+        "agent-desktop": "skills/agent-desktop",
+        "agent-desktop-windows": "skills/agent-desktop-windows"
+      }
     }
   ]
 }

@@ -14,7 +14,7 @@
 
 O Dial decide quais rodam (`40`). `gates.js` consolida a definição de pronto do pipeline: `spec-presente`, `adr-presente`, `saida-aberta` e `determinismo` bloqueiam; `prova-viva` avisa, e quem barra o push é o `pre-push`.
 
-**R5 Browser.** Teste E2E que vale como sinal roda pelo runner (`playwright test`). O **Playwright MCP** é pinado e **local do projeto** (`.harness/tools`, `config/mcp.json`), nunca global. O **chrome-devtools MCP** (CDP) é a ferramenta global de inspeção visual (screenshot, console, network). Automação de sessão própria (gerar imagem no GPT/Gemini, por exemplo) só com autorização explícita. Nunca automatize login nem contorne OAuth, limite ou pagamento, e nunca grave token ou cookie em artefato.
+**R5 Browser e desktop.** E2E que vale como sinal roda pelo runner (`playwright test`). O **Playwright MCP** é pinado e **local do projeto** (`config/mcp.json`), nunca global. O **chrome-devtools MCP** (CDP) é a inspeção visual global. App nativo: **agent-desktop** (CLI), não é sinal; mire só o app da tarefa e não versione snapshot. Automação de sessão própria (GPT/Gemini) só se autorizada. Nunca automatize login nem contorne OAuth, limite ou pagamento, e nunca grave token ou cookie em artefato.
 
 **R6 Versões.** Proibido `@latest` em config, MCP e instalação: tudo é pinado e verificável (`registry.json`, `--doctor`). Pesquisar a versão mais nova (Fase 3) é permitido e recomendado; o que se escolhe entra **pinado**.
 

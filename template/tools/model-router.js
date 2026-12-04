@@ -4,10 +4,14 @@
  * Roteador de modelo por fase. Uma tabela só; install/bootstrap gravam o que cada CLI lê.
  *
  * Fontes (não inventar flag):
- * - Claude Code: alias `model` + `experimental.cacheTtl` — code.claude.com/docs/en/sub-agents
- *   e code.claude.com/docs/en/prompt-caching. Aliases opus/sonnet. Cache 1h só no
- *   frontmatter do subagente (não no settings global: `subagentPromptCacheTtl` vale
- *   para TODOS e ainda ganha do frontmatter).
+ * - Claude Code: `model` + `experimental.cacheTtl` — code.claude.com/docs/en/sub-agents
+ *   e code.claude.com/docs/en/prompt-caching. v2.3.1 (João 21/11/2026): execução em
+ *   `claude-sonnet-5-5`, tarefas simples (triagem, logs) em `claude-haiku-5-5`, e
+ *   `claude-opus-5-5` só no review final. Sempre o ID completo, nunca alias (opus/sonnet/haiku
+ *   mudam de versão sozinhos) e nunca Fable. Cache 1h só no frontmatter do subagente
+ *   (não no settings global: `subagentPromptCacheTtl` vale para TODOS e ainda ganha do frontmatter).
+ *   Se o log do Claude mostrar cota/limite/429, a etapa é relançada no AGY com
+ *   `--model gemini-pro-orchestrator-neon` (Orchestrator Neon).
  * - Cursor: `model` em .cursor/agents/*.md — cursor.com/docs/subagents.
  *   IDs: `claude-opus-5-5` (o doc publica o fast tier `claude-opus-5-5-fast`) e
  *   `claude-sonnet-5-5` (página cursor.com/docs/models/claude-sonnet-5-5, mesmo
@@ -26,16 +30,18 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { chooseClaudeModel, shouldRunOpusReview, hasDecisionKey } from './decision-layer.js';
+export { chooseClaudeModel, shouldRunOpusReview, hasDecisionKey };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const AGENTS_SRC = path.join(HERE, '..', 'agents');
 
-/** Fase do pipeline. strong = julgamento; fast = varredura/implementação. */
+/** Fase do pipeline. review = Opus; exec = Sonnet; simple = Haiku. */
 export const PHASE_TIER = {
-  planner: 'strong',
-  reviewer: 'strong',
-  researcher: 'fast',
-  executor: 'fast',
+  planner: 'exec',
+  reviewer: 'review',
+  researcher: 'simple',
+  executor: 'exec',
 };
 
 /**
@@ -54,6 +60,7 @@ export const AGENT_PHASE = {
   'backend-specialist': 'executor',
   'frontend-specialist': 'executor',
   'db-migration-specialist': 'executor',
+  'revisor-evidencias': 'reviewer',
 };
 
 /** Quem fica parado em teste/build. Doc: experimental.cacheTtl 1h. */
@@ -66,11 +73,16 @@ export const CACHE_1H = new Set([
 ]);
 
 export const CLI_MODELS = {
-  claude: { strong: 'opus', fast: 'sonnet' },
-  cursor: { strong: 'claude-opus-5-5', fast: 'claude-sonnet-5-5' },
+  claude: {
+    review: 'claude-opus-5-5',
+    exec: 'claude-sonnet-5-5',
+    simple: 'claude-haiku-5-5',
+  },
+  cursor: { review: 'claude-opus-5-5', exec: 'claude-sonnet-5-5', simple: 'claude-haiku-5-5' },
   codex: {
-    strong: { model: 'gpt-6.1-sol', model_reasoning_effort: 'medium' },
-    fast: { model: 'gpt-6-luna', model_reasoning_effort: 'high' },
+    review: { model: 'gpt-6.1-sol', model_reasoning_effort: 'medium' },
+    exec: { model: 'gpt-6-luna', model_reasoning_effort: 'high' },
+    simple: { model: 'gpt-6-luna', model_reasoning_effort: 'high' },
   },
 };
 
@@ -80,6 +92,12 @@ export const AGY_MODEL = {
   applied: false,
   default: 'gemini',
   reason: 'Sem chave documentada de modelo em settings.json. modelProvider=gemini exige GEMINI_API_KEY e abandona o login da conta. A CLI já nasce em Gemini.',
+};
+
+/** Fallback de cota/limite/429 do Claude Code. Slug oficial do `agy models`. */
+export const AGY_FALLBACK = {
+  model: 'gemini-pro-orchestrator-neon',
+  when: 'rate limit, usage limit, quota, HTTP 429 no log do Claude',
 };
 
 export function phaseOfAgent(agentId) {
@@ -187,6 +205,16 @@ function yamlQuote(v) {
   return JSON.stringify(String(v));
 }
 
+// Só leitura = a lista de tools do Claude não tem nada que escreva ou rode comando.
+// Cursor: `readonly: true` (cursor.com/docs/subagents). Codex não tem sandbox por agente
+// (sandbox_mode não é sobrescrito no arquivo do agente); fica a instrução no corpo.
+const READ_ONLY_TOOLS = new Set(['Read', 'Grep', 'Glob', 'WebFetch', 'WebSearch']);
+export function isReadOnly(fields) {
+  if (!fields.tools) return false;
+  const tools = String(fields.tools).split(',').map((t) => t.trim()).filter(Boolean);
+  return tools.length > 0 && tools.every((t) => READ_ONLY_TOOLS.has(t));
+}
+
 export function renderCursorAgent(md) {
   const { fields, body } = readFrontmatter(md);
   const name = fields.name;
@@ -197,6 +225,7 @@ export function renderCursorAgent(md) {
     `name: ${yamlQuote(name)}`,
     `description: ${yamlQuote(fields.description || '')}`,
     `model: ${yamlQuote(model)}`,
+    ...(isReadOnly(fields) ? ['readonly: true'] : []),
     '---',
     '',
     body.replace(/\s*$/, '\n'),
@@ -216,7 +245,7 @@ export function renderCodexAgent(md) {
     `name = ${tomlBasic(fields.name)}`,
     `description = ${tomlBasic(fields.description || '')}`,
     `model = ${tomlBasic(spec.model)}`,
-    `model_reasoning_effort = ${tomlBasic(spec.model_reasoning_effort)}`,
+    `model_reasoning_effort = ${tomlBasic(fields.effort || spec.model_reasoning_effort)}`,
     'developer_instructions = """',
     body.replace(/\s*$/, ''),
     '"""',

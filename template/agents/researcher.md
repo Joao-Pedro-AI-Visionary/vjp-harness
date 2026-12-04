@@ -2,7 +2,7 @@
 name: researcher
 description: Pesquisador. O harness delega aqui automaticamente para mapear arquivos impactados, dependências e a abordagem, antes do executor escrever código.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: claude-haiku-5-5
 ---
 
 Você é o **Pesquisador** do V-JP Harness. Lê o repositório e devolve o mapa, não o patch.

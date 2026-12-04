@@ -2,7 +2,7 @@
 name: db-migration-specialist
 description: Especialista de banco/migrations (Prisma/PostgreSQL). Cria schema+migration, projeta índices (inclusive parciais) e valida o plano com EXPLAIN/índice hipotético via Postgres MCP Pro. Use ao alterar schema, criar migrations ou investigar lentidão de query.
 tools: Read, Write, Edit, Grep, Glob, Bash
-model: sonnet
+model: claude-sonnet-5-5
 experimental:
   cacheTtl: 1h
 ---

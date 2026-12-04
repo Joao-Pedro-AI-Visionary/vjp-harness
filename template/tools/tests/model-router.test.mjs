@@ -15,18 +15,34 @@ import {
   renderCursorAgent,
   wantsCache1h,
   AGY_MODEL,
+  AGY_FALLBACK,
   AGENTS_SRC,
 } from '../model-router.js';
 
-test('planner e reviewer em opus; executor e researcher em sonnet', () => {
-  for (const id of ['planner', 'reviewer', 'nfr-planner', 'nfr-performance-planner', 'integration-verifier']) {
-    assert.equal(claudeModel(id), 'opus', id);
+test('Claude Code: Opus só no review; Sonnet na execução; Haiku no simples', () => {
+  for (const id of ['reviewer', 'integration-verifier', 'revisor-evidencias']) {
+    assert.equal(claudeModel(id), 'claude-opus-5-5', id);
   }
-  for (const id of ['researcher', 'executor', 'executor:backend', 'backend-specialist', 'frontend-specialist', 'db-migration-specialist']) {
-    assert.equal(claudeModel(id), 'sonnet', id);
+  for (const id of ['planner', 'nfr-planner', 'nfr-performance-planner', 'executor', 'executor:backend',
+    'backend-specialist', 'frontend-specialist', 'db-migration-specialist']) {
+    assert.equal(claudeModel(id), 'claude-sonnet-5-5', id);
   }
+  assert.equal(claudeModel('researcher'), 'claude-haiku-5-5');
   assert.equal(phaseOfAgent('contract'), null);
   assert.equal(claudeModel('contract'), null);
+});
+
+test('revisor-evidencias: só leitura, effort high; Cursor readonly; Codex effort high', () => {
+  const md = fs.readFileSync(path.join(AGENTS_SRC, 'revisor-evidencias.md'), 'utf8');
+  const fm = readFrontmatter(md);
+  assert.equal(fm.fields.effort, 'high');
+  const tools = fm.fields.tools.split(',').map((t) => t.trim());
+  for (const t of ['Write', 'Edit', 'Bash', 'NotebookEdit']) assert.equal(tools.includes(t), false, t);
+  assert.match(md, /\| Afirmação \| Veredito \| Fonte \| Correção \|/);
+  assert.match(renderCursorAgent(md), /^readonly: true$/m);
+  assert.match(renderCodexAgent(md), /model_reasoning_effort = "high"/);
+  // quem escreve não ganha readonly no Cursor
+  assert.doesNotMatch(renderCursorAgent(fs.readFileSync(path.join(AGENTS_SRC, 'executor.md'), 'utf8')), /readonly/);
 });
 
 test('cache de 1h só em quem espera teste/build', () => {
@@ -46,12 +62,15 @@ test('fontmatter versionado bate com a tabela e não cita fable', () => {
 });
 
 test('Cursor e Codex recebem o par documentado da fase', () => {
-  assert.equal(cursorModel('planner'), 'claude-opus-5-5');
+  assert.equal(cursorModel('planner'), 'claude-sonnet-5-5');
+  assert.equal(cursorModel('reviewer'), 'claude-opus-5-5');
   assert.equal(cursorModel('executor'), 'claude-sonnet-5-5');
+  assert.equal(cursorModel('researcher'), 'claude-haiku-5-5');
   assert.deepEqual(codexModel('reviewer'), { model: 'gpt-6.1-sol', model_reasoning_effort: 'medium' });
   assert.deepEqual(codexModel('researcher'), { model: 'gpt-6-luna', model_reasoning_effort: 'high' });
   assert.equal(AGY_MODEL.applied, false);
   assert.equal(AGY_MODEL.default, 'gemini');
+  assert.equal(AGY_FALLBACK.model, 'gemini-pro-orchestrator-neon');
 });
 
 test('render Cursor não leva cacheTtl; Codex leva model e effort', () => {
@@ -69,13 +88,13 @@ test('render Cursor não leva cacheTtl; Codex leva model e effort', () => {
 test('apply grava as três CLIs e o Claude conserva o cache de 1h', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vjp-models-'));
   const written = applyModels(root);
-  assert.ok(written.length >= 9 * 3);
+  assert.ok(written.length >= 10 * 3);
   const execClaude = fs.readFileSync(path.join(root, '.claude', 'agents', 'executor.md'), 'utf8');
   const fm = readFrontmatter(execClaude);
-  assert.equal(fm.fields.model, 'sonnet');
+  assert.equal(fm.fields.model, 'claude-sonnet-5-5');
   assert.equal(fm.fields.experimental.cacheTtl, '1h');
   const planCursor = fs.readFileSync(path.join(root, '.cursor', 'agents', 'planner.md'), 'utf8');
-  assert.match(planCursor, /claude-opus-5-5/);
+  assert.match(planCursor, /claude-sonnet-5-5/);
   assert.equal(planCursor.includes('cacheTtl'), false);
   const revCodex = fs.readFileSync(path.join(root, '.codex', 'agents', 'reviewer.toml'), 'utf8');
   assert.match(revCodex, /model = "gpt-6\.1-sol"/);
