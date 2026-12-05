@@ -1,8 +1,8 @@
 'use strict';
 // node --test gate-vite.test.js — perfil vite: o runner é o que o repo declara
 //
-// Erro reproduzido (gate de 25/10/2026, PRUMO): o perfil vite rodava `vitest run` em todo repo com
-// `vite` nas dependências. O PRUMO testa com `node --test` (npm test) e não tem vitest: o npx caiu
+// Erro reproduzido (gate de 25/10/2026, projeto pessoal): o perfil vite rodava `vitest run` em todo repo com
+// `vite` nas dependências. O projeto pessoal testa com `node --test` (npm test) e não tem vitest: o npx caiu
 // em "Cannot find package 'vite'" e a camada testes bloqueou "runner saiu 1 sem suite" com a suíte
 // real verde. Agora: com vitest → `vitest run`; sem vitest → o script test do repo, e a avaliação
 // entende a saída do node --test (verde passa, vermelho aponta a suíte).

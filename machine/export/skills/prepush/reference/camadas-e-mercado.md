@@ -2,9 +2,9 @@
 
 ## Por que esta skill existe
 
-Em 2026-09-02 e 2026-09-04 o mesmo padrão custou rodadas inteiras no CoverPay: clone atrás da `homol`, diagnóstico feito em cima de código velho, e um consent do Google gravado sem escopo porque nada validava. Branch protection do GitHub não existe em repo privado sem plano Pro, então o portão tem de ser **local e em camadas**: cada camada pega uma classe de defeito que a anterior não pega.
+Em 2026-09-02 e 2026-09-04 o mesmo padrão custou rodadas inteiras no projeto: clone atrás da `homol`, diagnóstico feito em cima de código velho, e um consent do Google gravado sem escopo porque nada validava. Branch protection do GitHub não existe em repo privado sem plano Pro, então o portão tem de ser **local e em camadas**: cada camada pega uma classe de defeito que a anterior não pega.
 
-O pedido do JP: uma skill que faça "o que o TestSprite faz e o que o CodeRabbit faz, mais camadas, e sempre pull antes de push". O desenho abaixo cobre isso com o que roda **nesta máquina, sem mandar código para nuvem por padrão**, e deixa os serviços pagos como camadas opcionais.
+O pedido do usuário: uma skill que faça "o que o TestSprite faz e o que o CodeRabbit faz, mais camadas, e sempre pull antes de push". O desenho abaixo cobre isso com o que roda **nesta máquina, sem mandar código para nuvem por padrão**, e deixa os serviços pagos como camadas opcionais.
 
 ## As camadas e o que cada uma pega
 
@@ -23,7 +23,7 @@ O pedido do JP: uma skill que faça "o que o TestSprite faz e o que o CodeRabbit
 
 ### Revisão por IA (o "CodeRabbit")
 
-| Ferramenta | Como roda | Custo | Veredito para o JP |
+| Ferramenta | Como roda | Custo | Veredito para o usuário |
 |---|---|---|---|
 | **Claude Code `/code-review`** | local, subagente, lê `CLAUDE.md`; níveis `low`…`max` | dentro do plano | **Revisor 1, obrigatório.** Já está aqui, zero setup. |
 | **Claude Code `/code-review ultra`** | nuvem, frota de agentes + verificação que tenta derrubar cada achado; <1% de falso positivo reportado | US$ 5–20 por rodada | Para PR grande ou área sensível (auth, dinheiro, dados). Só com sim do usuário. |
@@ -57,7 +57,7 @@ Padrão que o mercado converge em 2026: **gitleaks no hook** (regex, <1 s), Truf
 
 ## Instalação nesta máquina (estado em 2026-09-04)
 
-- Skill: `~/.claude/skills/prepush/` (Windows). Copiar para `\\wsl$\Ubuntu-24.04\home\jpdev\.claude\skills\prepush` para usar no WSL.
+- Skill: `~/.claude/skills/prepush/` (Windows). Copiar para `\\wsl$\Ubuntu-24.04\home\usuario\.claude\skills\prepush` para usar no WSL.
 - gitleaks: instalado (Windows). O gate adiciona `%LOCALAPPDATA%\Microsoft\WinGet\Links` ao PATH sozinho.
 - Hook global (`/prepush --instalar-hook`): `~/.githooks/pre-push` + `git config --global core.hooksPath ~/.githooks`.
 - Opcionais: CodeRabbit CLI (`cr`), Greptile CLI, TestSprite MCP, `gh` (já tem).
@@ -66,7 +66,7 @@ Padrão que o mercado converge em 2026: **gitleaks no hook** (regex, <1 s), Truf
 
 | Chave | Efeito |
 |---|---|
-| `prepush.base` | branch de integração (senão detecta homol/develop/main/master) |
+| `prepush.base` | branch de integração. Sem ela, vale a primeira que existir: o upstream da branch, quando é branch de integração (`origin/main`, `origin/homol`…; upstream de mesmo nome não conta) → homol, develop, main ou master no remoto |
 | `prepush.testcmd` | comando de teste (senão `hooks.testcmd`, senão `npm test`/`pytest`/`go test`) |
 | `prepush.audit` | `warn` (padrão) / `block` / `off` |
 | `prepush.hook.testes` | `off` para o hook não rodar a suíte (o `/prepush` roda sempre) |

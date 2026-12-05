@@ -1,7 +1,7 @@
 'use strict';
 // node --test gate-pipefail.test.js — `grep -q` em pipe com pipefail não pode decidir o gate
 //
-// Erro reproduzido (gate de 14/09/2026, CoverPay-Backend): a prova de pré-existente rodou as
+// Erro reproduzido (gate de 14/09/2026, backend): a prova de pré-existente rodou as
 // suítes na base, mas `sem_cor log | grep -qE …` com `set -o pipefail` saiu 141 (o grep -q fecha
 // o pipe na 1ª linha e o sed toma SIGPIPE) e o gate disse "não consegui rodar a base".
 const test = require('node:test');

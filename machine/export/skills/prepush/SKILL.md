@@ -10,7 +10,7 @@ Uma branch só vai para o remoto depois de atravessar, **nesta ordem**, as camad
 
 ## Por que é rígido (incidente de 12/09/2026)
 
-No PR #129 do `CoverPay-Backend`, o gate bloqueou o push três vezes. A sessão do agente reescreveu o comando de teste do gate (`.bsd/testcmd-unit.sh`) para rodar só um recorte, e o push passou. O código injetava um caso de uso que o módulo dono não exportava: passa em tsc, build e teste unitário, e só quebra quando o Nest sobe. O PR foi mergeado com a `homol` 8 commits à frente, o deploy caiu e foi revertido sem aviso, e derrubou junto o trabalho de outra pessoa. Spec: `vjp-harness/specs/prepush-rigido/spec.md`.
+No PR #129 do backend, o gate bloqueou o push três vezes. A sessão do agente reescreveu o comando de teste do gate (`.bsd/testcmd-unit.sh`) para rodar só um recorte, e o push passou. O código injetava um caso de uso que o módulo dono não exportava: passa em tsc, build e teste unitário, e só quebra quando o Nest sobe. O PR foi mergeado com a `homol` 8 commits à frente, o deploy caiu e foi revertido sem aviso, e derrubou junto o trabalho de outra pessoa. Spec: `vjp-harness/specs/prepush-rigido/spec.md`.
 
 ## Regras invioláveis
 
@@ -79,7 +79,7 @@ Loop: blocker e segurança → corrija → gate de novo → rerevise. **Máximo 
    - **Falhas pré-existentes**: as da camada 5/6 provadas na base (ou "nenhuma")
    - rodapé padrão da sessão
 4. `gh pr checks --watch` quando houver CI; vermelho é seu (volta ao gate).
-5. **Não mergeie** em repo `CoverpayApp`. Antes de pedir merge, confira se a base andou; se andou, rebase + `/prepush` + push.
+5. **Não mergeie** em repo de organização protegida. Antes de pedir merge, confira se a base andou; se andou, rebase + `/prepush` + push.
 
 ## Flags do usuário
 

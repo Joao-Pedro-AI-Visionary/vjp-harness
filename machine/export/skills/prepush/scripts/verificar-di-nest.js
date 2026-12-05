@@ -6,11 +6,11 @@
 // Monta o grafo de injeção de dependências do Nest a partir do `dist`, sem abrir
 // banco, Redis nem fila (`preview: true`). Pega o "Nest can't resolve
 // dependencies", que passa em tsc, build e teste unitário e só aparece no boot.
-// Foi o que derrubou a homol do CoverPay-Backend em 12/09/2026.
+// Foi o que derrubou a homol do backend em 12/09/2026.
 //
 // Uso: node verificar-di-nest.js <raiz-do-repo>
 // Procura dist/src/*app.module.js e dist/*app.module.js (AppModule, WorkerAppModule…).
-// Mesma técnica do .github/scripts/verificar-di.js do CoverPay-Backend; o gate
+// Mesma técnica do .github/scripts/verificar-di.js do backend; o gate
 // prefere o script do repo quando ele existe.
 // Saída: "DI ok: <Modulo>" por módulo; "DI QUEBRADO: <erro>" e exit 1.
 // ---------------------------------------------------------------------------

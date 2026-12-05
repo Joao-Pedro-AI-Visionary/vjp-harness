@@ -7,7 +7,7 @@
 //   exit 0 + motivo no stdout: falha de ambiente (o gate BLOQUEIA como ambiente)
 //   exit 1: nenhuma assinatura de ambiente (segue a análise normal de suíte vermelha)
 //
-// Por que existe: em 14/09/2026, 114 suítes de integração do CoverPay-Backend
+// Por que existe: em 14/09/2026, 114 suítes de integração do backend
 // falharam com "Could not find a working container runtime strategy" — o
 // Testcontainers do Node do Windows não enxergava o Docker do WSL. A prova de
 // pré-existente rodaria as mesmas suítes na base, falharia igual e marcaria tudo

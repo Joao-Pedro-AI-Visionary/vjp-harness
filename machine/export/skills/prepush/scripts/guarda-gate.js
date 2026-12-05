@@ -50,7 +50,7 @@ const protegido = (s) => PROTEGIDOS.some((r) => r.test(s));
 const base = (t) => (t || '').split(/[\\/]/).pop().toLowerCase();
 
 const ORIENTA_GATE =
-  'Gate vermelho = pare e leve ao JP com a saída real. Mudança no gate só em sessão aberta por ele com VJP_GATE_MANUTENCAO=1.';
+  'Gate vermelho = pare e leve ao usuário com a saída real. Mudança no gate só em sessão aberta por ele com VJP_GATE_MANUTENCAO=1.';
 const ORIENTA_ORG =
   'Em repo de organização protegida (git config --global prepush.org-protegida): suba numa feature branch, abra PR e deixe o merge para um humano no GitHub, com CI verde.';
 
@@ -195,7 +195,7 @@ function avaliarComando(cmd, ctx) {
     return ['emergencia', 'PREPUSH_EMERGENCIA é saída de emergência de humano no terminal, não do agente.', ORIENTA_GATE];
   }
   if (/\bVJP_GATE_MANUTENCAO\b/.test(cmd)) {
-    return ['manutencao', 'o modo manutenção é aberto pelo JP ao iniciar o Claude Code, não por comando.', ORIENTA_GATE];
+    return ['manutencao', 'o modo manutenção é aberto pelo usuário ao iniciar o Claude Code, não por comando.', ORIENTA_GATE];
   }
   if (/\bHUSKY\s*=\s*0\b/.test(cmd) || /\bGIT_CONFIG_(PARAMETERS|COUNT|KEY_\d+|VALUE_\d+|GLOBAL|SYSTEM|NOSYSTEM)\b/.test(cmd)) {
     return ['hooks-path', 'variável de ambiente que desliga hook ou injeta configuração no git.', ORIENTA_GATE];

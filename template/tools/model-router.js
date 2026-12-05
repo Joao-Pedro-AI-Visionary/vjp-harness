@@ -30,8 +30,6 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { chooseClaudeModel, shouldRunOpusReview, hasDecisionKey } from './decision-layer.js';
-export { chooseClaudeModel, shouldRunOpusReview, hasDecisionKey };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const AGENTS_SRC = path.join(HERE, '..', 'agents');

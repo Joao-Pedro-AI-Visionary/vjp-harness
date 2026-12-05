@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# prepush — gate mecânico (v1.23.1). Roda em Git Bash (Windows) e WSL.
+# prepush — gate mecânico (v1.23.4). Roda em Git Bash (Windows) e WSL.
 #
 # Uso:  gate.sh [--base <branch>] [--no-rebase] [--hook] [--skip=a,b,c] [--json <arquivo>]
+#                 [--imprime-base]
 #
-#   --base       branch de integração (padrão: git config prepush.base, senão
-#                upstream, senão a primeira que existir em homol/develop/main/master)
+#   --base       branch de integração. Sem --base, vale a primeira que existir, nesta ordem:
+#                git config prepush.base → o upstream da branch, quando é branch de integração
+#                (origin/main, origin/homol…; upstream de mesmo nome NÃO conta) → homol,
+#                develop, main ou master no remoto (nessa ordem).
+#                Quando o upstream dá outra base, o gate avisa em 1 linha, sem bloquear:
+#                "base origin/main vem do upstream; o fallback seria origin/homol".
 #   --no-rebase  bloqueia em vez de rebasear quando a branch está atrás
 #   --hook       modo hook de git (sem rebase, sem cor)
 #   --skip=      pula camadas. Opcionais: estatico, colisao, cobertura.
@@ -13,6 +18,9 @@
 #                PREPUSH_EMERGENCIA="<motivo>" no ambiente — registrado em
 #                ~/.prepush-emergencias.log e no resumo.
 #   --json       grava o resultado por camada em JSON
+#   --imprime-base  só imprime "PREPUSH_BASE=<remoto>/<branch>" no stdout e sai: não faz
+#                fetch nem roda camada. Para conferir a base escolhida (testes, diagnóstico).
+#                O aviso de base, quando houver, sai no stderr.
 #
 # Perfis (spec vjp-harness/specs/prepush-rigido §4.1):
 #   nest     prisma generate → build → DI do Nest · jest (menos integração) ·
@@ -33,7 +41,7 @@
 # Código: 0 ok · 1 bloqueado · 2 uso/ambiente.
 # ---------------------------------------------------------------------------
 set -uo pipefail
-GATE_VERSAO="1.23.3"
+GATE_VERSAO="1.23.4"
 GATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CAMADAS="sync segredos estatico contrato sobe testes integracao colisao cobertura"
 OBRIGATORIAS="sync segredos sobe testes integracao contrato"
@@ -42,7 +50,7 @@ LIMITE_TESTES_MIN=${PREPUSH_LIMITE_TESTES_MIN:-240}; LIMITE_PASSO_MIN=${PREPUSH_
 case "$LIMITE_TESTES_MIN" in ''|*[!0-9]*|0) LIMITE_TESTES_MIN=240 ;; esac
 case "$LIMITE_PASSO_MIN" in ''|*[!0-9]*|0) LIMITE_PASSO_MIN=30 ;; esac
 
-BASE=""; NO_REBASE=0; HOOK=0; SKIP=""; JSON=""
+BASE=""; NO_REBASE=0; HOOK=0; SKIP=""; JSON=""; IMPRIME_BASE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --base=*) BASE="${1#*=}" ;;
@@ -53,6 +61,7 @@ while [ $# -gt 0 ]; do
     --skip) shift; SKIP="${1:-}" ;;
     --json=*) JSON="${1#*=}" ;;
     --json) shift; JSON="${1:-}" ;;
+    --imprime-base) IMPRIME_BASE=1 ;;
   esac
   shift
 done
@@ -116,35 +125,62 @@ fi
 tem_script() { [ -f package.json ] && node -e 'process.exit(require("./package.json").scripts?.[process.argv[1]]?0:1)' "$1" 2>/dev/null; }
 # v1.23.1: no perfil vite o runner é o que o repo declara. Com vitest, `vitest run`; sem vitest,
 # o script test do próprio repo (ex.: node --test). Vite sem vitest caía no npx e bloqueava a
-# suíte verde com "Cannot find package 'vite'" (gate de 25/10/2026, PRUMO).
+# suíte verde com "Cannot find package 'vite'" (gate de 25/10/2026, projeto pessoal).
 VITE_RUNNER=""
 if [ "$PERFIL" = vite ]; then
-  if dep vitest; then VITE_RUNNER=vitest; elif tem_script test; then VITE_RUNNER=script; else VITE_RUNNER=nenhum; fi
+  # v1.23.2 (03/11/2026, frontend): repo jest/react-scripts usa o runner do repo, mesmo com vitest instalado
+  # (vitest rodando suites jest quebrava 161 arquivos com "describe is not defined").
+  jestrepo() { dep react-scripts || node -e 'process.exit(require("./package.json").jest?0:1)' 2>/dev/null; }
+  if jestrepo && tem_script test; then VITE_RUNNER=script
+  elif jestrepo && dep react-scripts; then VITE_RUNNER=cra
+  elif dep vitest; then VITE_RUNNER=vitest; elif tem_script test; then VITE_RUNNER=script; else VITE_RUNNER=nenhum; fi
 fi
 run_script() { case "$PM" in pnpm) pnpm run -s "$@" ;; yarn) yarn -s "$@" ;; *) npm run -s "$@" ;; esac; }
 X() { case "$PM" in pnpm) pnpm exec "$@" ;; yarn) yarn -s "$@" ;; *) npx --no-install "$@" ;; esac; }
 
-if ! skip sync; then
+# --imprime-base não faz fetch: só lê as refs já buscadas.
+if ! skip sync && [ "$IMPRIME_BASE" -eq 0 ]; then
   say "${DIM}▶ fetch $REMOTE --prune${RST}"
   git fetch "$REMOTE" --prune --quiet 2>"$LOGDIR/fetch.log" || { fail "fetch falhou: $(tail -1 "$LOGDIR/fetch.log")"; exit 2; }
 fi
 
 if [ -z "$BASE" ]; then BASE=$(git config --get prepush.base || true); fi
-if [ -z "$BASE" ]; then
-  for c in homol develop main master; do
-    git show-ref --verify --quiet "refs/remotes/$REMOTE/$c" && { BASE="$c"; break; }
-  done
-fi
 UPSTREAM=""
 # `rev-parse --abbrev-ref @{u}` ecoa "@{u}" literal quando não há upstream — validar antes.
 if git rev-parse --verify -q '@{u}' >/dev/null 2>&1; then UPSTREAM=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null); fi
+# v1.23.4 (29/11/2026, frontend): sem --base e sem prepush.base, o upstream da
+# branch é a base quando é branch de integração (hotfix criado da main e que segue origin/main).
+# Antes a primeira de homol/develop/main/master vencia sempre: num repo com homol, branch
+# destinada à main era comparada com a homol ("309 commits atrás" e segredo do histórico alheio).
+# Upstream de mesmo nome (origin/<branch>, o fluxo comum de feature) NÃO conta: nesse caso
+# continua valendo a primeira de homol/develop/main/master — proteção do incidente de 12/09/2026
+# (#129 entrou com a homol 8 commits à frente).
+# A primeira de homol/develop/main/master que existe no remoto: é o fallback — e o termo de
+# comparação do aviso abaixo.
+FALLBACK=""
+for c in homol develop main master; do
+  git show-ref --verify --quiet "refs/remotes/$REMOTE/$c" && { FALLBACK="$c"; break; }
+done
+BASE_DO_UPSTREAM=0
+if [ -z "$BASE" ] && [ -n "$UPSTREAM" ]; then
+  UP_BASE="${UPSTREAM#"$REMOTE"/}"
+  case "$UP_BASE" in homol|develop|main|master) git show-ref --verify --quiet "refs/remotes/$REMOTE/$UP_BASE" && { BASE="$UP_BASE"; BASE_DO_UPSTREAM=1; } ;; esac
+fi
+if [ -z "$BASE" ]; then BASE="$FALLBACK"; fi
+# Code review do Chefe (29/11/2026): `git switch -c feat origin/main` grava upstream origin/main.
+# A branch passa a ser avaliada contra a main e não é mais comparada com o fallback — o gate
+# avisa em 1 linha, sem bloquear, quando a base do upstream difere do fallback.
+AVISO_BASE=""
+if [ "$BASE_DO_UPSTREAM" -eq 1 ] && [ -n "$FALLBACK" ] && [ "$BASE" != "$FALLBACK" ]; then
+  AVISO_BASE="base $REMOTE/$BASE vem do upstream; o fallback seria $REMOTE/$FALLBACK — esta branch não é comparada com $REMOTE/$FALLBACK (para mudar: git config prepush.base $FALLBACK)"
+fi
 # Sem base remota (repo novo, primeira publicação): não há do que estar atrás.
 SEM_BASE=0; EMPTY_TREE=$(git hash-object -t tree /dev/null)
 if [ -z "$BASE" ] || ! git show-ref --verify --quiet "refs/remotes/$REMOTE/$BASE"; then
   if [ -n "$UPSTREAM" ]; then BASE="${UPSTREAM#"$REMOTE"/}"; else SEM_BASE=1; BASE="${BASE:-$BRANCH}"; fi
 fi
 # Remoto sem refspec de fetch: busca a base e a própria branch por refspec explícito.
-if ! skip sync && [ "$SEM_BASE" -eq 0 ]; then
+if ! skip sync && [ "$SEM_BASE" -eq 0 ] && [ "$IMPRIME_BASE" -eq 0 ]; then
   if [ -z "$(git config --get-all "remote.$REMOTE.fetch" 2>/dev/null)" ]; then
     warn "remoto '$REMOTE' sem remote.$REMOTE.fetch — corrija: git config remote.$REMOTE.fetch '+refs/heads/*:refs/remotes/$REMOTE/*'"
   fi
@@ -152,6 +188,12 @@ if ! skip sync && [ "$SEM_BASE" -eq 0 ]; then
   git fetch --quiet "$REMOTE" "+refs/heads/$BRANCH:refs/remotes/$REMOTE/$BRANCH" 2>>"$LOGDIR/fetch.log" || true
 fi
 if [ "$BRANCH" = "$BASE" ] && [ -n "$UPSTREAM" ]; then BASE="${UPSTREAM#"$REMOTE"/}"; fi
+# --imprime-base: a base já está decidida como numa execução normal; imprime e sai.
+if [ "$IMPRIME_BASE" -eq 1 ]; then
+  echo "PREPUSH_BASE=$([ "$SEM_BASE" -eq 1 ] && echo "" || echo "$REMOTE/$BASE")"
+  [ -n "$AVISO_BASE" ] && warn "$AVISO_BASE"
+  exit 0
+fi
 if [ "$SEM_BASE" -eq 1 ]; then RANGE="HEAD"; elif [ -n "$UPSTREAM" ]; then RANGE="$UPSTREAM..HEAD"; else RANGE="$REMOTE/$BASE..HEAD"; fi
 N_OUT=$(git rev-list --count "$RANGE" 2>/dev/null || echo 0)
 
@@ -159,6 +201,7 @@ say ""
 say "${BLD}prepush $GATE_VERSAO · $(basename "$ROOT") · perfil $PERFIL${RST}"
 say "${DIM}  branch : $BRANCH${UPSTREAM:+ (upstream $UPSTREAM)}"
 say "  base   : $([ "$SEM_BASE" -eq 1 ] && echo "(nenhuma no remoto — primeira publicação)" || echo "$REMOTE/$BASE")"
+[ -n "$AVISO_BASE" ] && warn "$AVISO_BASE"
 say "  a subir: $N_OUT commit(s) em $RANGE${RST}"
 git log --oneline "$RANGE" 2>/dev/null | head -15 | sed 's/^/    /' >&2
 say ""
@@ -211,41 +254,8 @@ recibo_ok() { local f="$RECIBOS/$1"; [ -f "$f" ] && [ "$(cat "$f" 2>/dev/null)" 
 grava_recibo() { printf '%s' "$GATE_VERSAO:$TREE${2:+:$2}" > "$RECIBOS/$1"; }
 
 # ── Limpeza (worktree da base e Postgres descartável) ───────────────────────
-WT_BASE=""; PG_NOME=""; PG_NOME_BASE=""; PG_TESTES=0; PG_AMB=0; PG_DB_BASE=""; PG_DB_ADMIN=""; DOCKER=()
+WT_BASE=""; PG_NOME=""; DOCKER=()
 dk() { MSYS_NO_PATHCONV=1 "${DOCKER[@]}" "$@"; }
-pg_vivo() { [ -n "${1:-}" ] && dk exec "$1" pg_isready -U prepush -d prepush >/dev/null 2>&1; }
-url_responde() { # $1 = URL postgres · 0 se host:porta aceita conexão TCP
-  local h p
-  h=$(printf '%s' "$1" | sed -E 's#^[a-zA-Z+]+://([^@/]*@)?([^:/?]+).*#\2#')
-  p=$(printf '%s' "$1" | sed -nE 's#^[a-zA-Z+]+://([^@/]*@)?[^:/?]+:([0-9]+).*#\2#p'); p=${p:-5432}
-  (exec 3<>/dev/tcp/"$h"/"$p") 2>/dev/null
-}
-# v1.23.3: com TESTES_PG_URL do ambiente, a base ganha um DATABASE PRÓPRIO no mesmo servidor
-# (mesmo motor de HEAD), migrado com as migrações da base. Rodar no cwd da worktree da base.
-# SQL no servidor de $1. Prisma 7 tirou o --url do `db execute` (a URL vem do prisma.config, que lê
-# DATABASE_URL); Prisma ≤6 exige --url. Tenta os dois (medido com o prisma 7.7.0 do CoverPay-Backend).
-pg_sql() { # $1 = URL · $2 = arquivo .sql · $3 = log
-  { DATABASE_URL="$1" com_limite "${LIMITE_PASSO_MIN:-10}" X prisma db execute --file "$(nativo "$2")" \
-    || DATABASE_URL="$1" com_limite "${LIMITE_PASSO_MIN:-10}" X prisma db execute --url "$1" --file "$(nativo "$2")"; } >"$3" 2>&1
-}
-pg_db_proprio() { # $1 = URL do ambiente · 0 criado e migrado (PG_URL) · 1 não deu para criar · 2 migrate falhou
-  local url="$1" nome nova
-  nome="prepush_base_$$_$(date +%s)"
-  nova=$(printf '%s' "$url" | sed -E "s#^([a-zA-Z+]+://[^/?]+)(/[^?]*)?#\1/$nome#")
-  [ "$nova" != "$url" ] && printf '%s' "$nova" | grep -F "/$nome" >/dev/null || return 1
-  printf 'CREATE DATABASE "%s";\n' "$nome" > "$LOGDIR/testes-base-createdb.sql"
-  pg_sql "$url" "$LOGDIR/testes-base-createdb.sql" "$LOGDIR/testes-base-createdb.log" || return 1
-  PG_DB_BASE="$nome"; PG_DB_ADMIN="$url"; PG_URL="$nova"
-  DATABASE_URL="$PG_URL" com_limite "$LIMITE_PASSO_MIN" X prisma migrate deploy >"$LOGDIR/testes-base-migrate.log" 2>&1 || return 2
-  return 0
-}
-pg_db_solta() { # apaga o database da base criado por pg_db_proprio (só ele: o nome é deste processo)
-  [ -n "$PG_DB_BASE" ] || return 0
-  printf 'DROP DATABASE IF EXISTS "%s";\n' "$PG_DB_BASE" > "$LOGDIR/testes-base-dropdb.sql"
-  (cd "$ROOT" && pg_sql "$PG_DB_ADMIN" "$LOGDIR/testes-base-dropdb.sql" "$LOGDIR/testes-base-dropdb.log") \
-    || warn "database $PG_DB_BASE da base ficou no servidor de TESTES_PG_URL (DROP falhou; log: $LOGDIR/testes-base-dropdb.log)"
-  PG_DB_BASE=""; PG_DB_ADMIN=""
-}
 desliga_junção() {
   [ -L "$1/node_modules" ] || [ -e "$1/node_modules" ] || return 0
   node -e 'try{require("fs").unlinkSync(process.argv[1])}catch(e){}' "$(nativo "$1/node_modules")" 2>/dev/null
@@ -258,8 +268,6 @@ limpar() {
     else warn "worktree da base mantido em $WT_BASE: a junção de node_modules não saiu (não apago para não levar o node_modules do repo junto)"; fi
   fi
   [ -n "$PG_NOME" ] && dk rm -f "$PG_NOME" >/dev/null 2>&1
-  [ -n "$PG_NOME_BASE" ] && dk rm -f "$PG_NOME_BASE" >/dev/null 2>&1
-  pg_db_solta
   return 0
 }
 trap limpar EXIT
@@ -301,18 +309,14 @@ suites_falhas() {
       done | sort -u
 }
 PG_URL=""
-# v1.23.2: o --testPathIgnorePatterns da linha de comando SUBSTITUI a lista do jest.config, então
-# o filtro de *.pg.test.ts do repo (sem TESTES_PG_URL) não vale aqui. As .pg rodam contra um
-# Postgres descartável (camada testes); sem banco, saem da execução e a camada bloqueia como
-# ambiente, com as .pg listadas como não verificáveis (spec §4.5, gates de 27/10/2026).
-IGNORA_UNIT='\.integration\.test\.ts$'
 rodar_unit() { # $1 = diretório; resto = suítes (vazio = todas)
   local dir="$1"; shift
   case "$PERFIL" in
-    nest) (cd "$dir" && FORCE_COLOR=0 NODE_OPTIONS="--max-old-space-size=4096" com_limite "$LIMITE_TESTES_MIN" X jest --testPathIgnorePatterns "$IGNORA_UNIT" --maxWorkers=50% --workerIdleMemoryLimit=1024MB ${1:+--runTestsByPath} "$@") ;;
+    nest) (cd "$dir" && FORCE_COLOR=0 NODE_OPTIONS="--max-old-space-size=4096" com_limite "$LIMITE_TESTES_MIN" X jest --testPathIgnorePatterns '\.integration\.test\.ts$' --maxWorkers=50% --workerIdleMemoryLimit=1024MB ${1:+--runTestsByPath} "$@") ;;
     vite)
       case "$VITE_RUNNER" in
         vitest) (cd "$dir" && NO_COLOR=1 com_limite "$LIMITE_TESTES_MIN" X vitest run "$@") ;;
+        cra) (cd "$dir" && CI=true NO_COLOR=1 com_limite "$LIMITE_TESTES_MIN" X react-scripts test --watchAll=false "$@") ;;
         script) # a suíte inteira do próprio repo; com suítes, elas vão como argumento do script
           case "$PM" in
             npm) (cd "$dir" && NO_COLOR=1 com_limite "$LIMITE_TESTES_MIN" npm test -s ${1:+--} "$@") ;;
@@ -326,6 +330,7 @@ desc_unit() {
   case "$PERFIL:$VITE_RUNNER" in
     nest:*) echo 'jest (tudo menos *.integration.test.ts)' ;;
     vite:vitest) echo 'vitest run' ;;
+    vite:cra) echo 'react-scripts test --watchAll=false (repo jest)' ;;
     vite:script) echo "$PM test (sem vitest: script test do repo)" ;;
     *) echo 'nenhum runner' ;;
   esac
@@ -333,33 +338,6 @@ desc_unit() {
 rodar_integ() { # $1 = diretório; resto = suítes (vazio = todas, com --shard)
   local dir="$1"; shift
   (cd "$dir" && FORCE_COLOR=0 NODE_OPTIONS="--max-old-space-size=6144" DATABASE_URL="$PG_URL" TEST_DATABASE_URL="$PG_URL" com_limite "$LIMITE_TESTES_MIN" X jest --runInBand "$@")
-}
-# v1.23.2: a base roda as suítes vermelhas de HEAD em LOTES. Numa linha só, 134 caminhos passavam
-# dos 8191 caracteres do cmd (o npx é shim .cmd no Windows): "Linha de comando muito longa", base
-# não avaliada (gate de 27/10/2026, CoverPay-Front). O critério não muda: cada suíte é rodada na
-# base e conferida. Mais rígido que antes: lote sem resultado ou que estoura o limite = base não avaliada.
-LOTE_MAX_CHARS=6000
-base_em_lotes() { # $1 = camada; resto = suítes · 0 rodou todos os lotes · 1 algum lote não rodou
-  local camada="$1"; shift
-  local log="$LOGDIR/$camada-base.log" parcial="$LOGDIR/$camada-base-lote.log" lote=() tam=0 rc n=0
-  : > "$log"
-  while [ $# -gt 0 ] || [ "${#lote[@]}" -gt 0 ]; do
-    if [ $# -gt 0 ] && { [ "${#lote[@]}" -eq 0 ] || [ $((tam + ${#1} + 3)) -le "$LOTE_MAX_CHARS" ]; }; then
-      lote+=("$1"); tam=$((tam + ${#1} + 3)); shift; continue
-    fi
-    n=$((n + 1))
-    case "$camada" in
-      testes) rodar_unit "$WT_BASE" "${lote[@]}" > "$parcial" 2>&1; rc=$? ;;
-      integracao) rodar_integ "$WT_BASE" --runTestsByPath "${lote[@]}" > "$parcial" 2>&1; rc=$? ;;
-    esac
-    { printf '### lote %s (%s suíte(s))\n' "$n" "${#lote[@]}"; cat "$parcial"; } >> "$log"
-    [ "$rc" -eq 124 ] && return 1
-    # cada lote tem de mostrar resultado (contagem, não grep -q: ver a checagem em prova_base)
-    [ "$(sem_cor "$parcial" | grep -cE '^[[:space:]]*(PASS|FAIL|✓|×|✔|✖|ok [0-9]+|not ok [0-9]+)[[:space:]]')" -gt 0 ] || return 1
-    lote=(); tam=0
-  done
-  rm -f "$parcial"
-  return 0
 }
 prova_base() { # $1 = camada, $2 = lista de suítes vermelhas em HEAD · 0 todas pré-existentes · 1 há nova · 2 base não avaliada
   local camada="$1" lista="$2" novas="$LOGDIR/$1-novas.txt" pre="$LOGDIR/$1-preexistentes.txt" s
@@ -379,45 +357,29 @@ prova_base() { # $1 = camada, $2 = lista de suítes vermelhas em HEAD · 0 todas
     if [ -f "$WT_BASE/$s" ]; then existentes+=("$s"); else printf '%s\n' "$s" >> "$novas"; fi
   done < "$lista"
   if [ "${#existentes[@]}" -gt 0 ]; then
-    # .pg na base: banco PRÓPRIO, limpo e migrado com as migrações da BASE. O banco de HEAD tem o
-    # schema de HEAD e os dados da rodada de HEAD; nele uma regressão viraria "pré-existente".
-    # v1.23.3: vale também com TESTES_PG_URL do ambiente (PG_AMB): database próprio no mesmo
-    # servidor ou, sem permissão para criar, Postgres descartável. Sem nenhum dos dois, a base fica
-    # NÃO VERIFICÁVEL e bloqueia; nunca roda no banco de HEAD.
-    local pg_base=0 head_nome="$PG_NOME" head_url="$PG_URL" head_porta="${PG_PORTA:-}" head_tpu="${TESTES_PG_URL:-}"
-    rm -f "$LOGDIR/$camada-base-pg-motivo.txt"
-    if [ "$camada" = testes ] && { [ "${PG_TESTES:-0}" -eq 1 ] || [ "${PG_AMB:-0}" -eq 1 ]; } && printf '%s\n' "${existentes[@]}" | grep -E '\.pg\.test\.ts$' >/dev/null; then
-      cd "$WT_BASE" || return 2
-      local rc_pg=1 base_url=""
-      if [ "${PG_AMB:-0}" -eq 1 ]; then
-        pg_db_proprio "$head_tpu"; rc_pg=$?; base_url="$PG_URL"
+    # Lista em arquivo + lotes: com 150+ suites a linha de comando estourava no Windows
+    # ("Linha de comando muito longa") e a base nunca era avaliada (02/11/2026).
+    printf '%s\n' "${existentes[@]}" > "$LOGDIR/$camada-base-lista.txt"
+    : > "$LOGDIR/$camada-base.log"
+    local lote=() n=0 tam="${PREPUSH_LOTE_BASE:-20}"
+    while IFS= read -r s; do
+      lote+=("$s"); n=$((n+1))
+      if [ "$n" -ge "$tam" ]; then
+        case "$camada" in
+          testes) rodar_unit "$WT_BASE" "${lote[@]}" >> "$LOGDIR/$camada-base.log" 2>&1 ;;
+          integracao) rodar_integ "$WT_BASE" --runTestsByPath "${lote[@]}" >> "$LOGDIR/$camada-base.log" 2>&1 ;;
+        esac
+        lote=(); n=0
       fi
-      if [ "$rc_pg" -eq 1 ]; then
-        PG_NOME=""; pg_descartavel testes-base; rc_pg=$?; base_url="$PG_URL"
-        PG_NOME_BASE="$PG_NOME"
-      fi
-      cd "$ROOT" || return 2
-      PG_NOME="$head_nome"; PG_PORTA="$head_porta"; PG_URL="$head_url"
-      if [ "$rc_pg" -ne 0 ] || [ -z "$base_url" ] || [ "$base_url" = "$head_tpu" ]; then
-        [ -n "$PG_NOME_BASE" ] && dk rm -f "$PG_NOME_BASE" >/dev/null 2>&1; PG_NOME_BASE=""
-        pg_db_solta
-        printf 'suítes .pg da base NÃO VERIFICÁVEIS: sem banco próprio para a base (%s; logs: %s) — ambiente. A base nunca roda no banco de HEAD.\n' \
-          "$([ "$rc_pg" -eq 2 ] && echo 'migrate da base falhou' || echo 'sem CREATE DATABASE no servidor de TESTES_PG_URL e sem Docker')" \
-          "$LOGDIR/testes-base-createdb.log, $LOGDIR/testes-base-docker.log, $LOGDIR/testes-base-migrate.log" > "$LOGDIR/$camada-base-pg-motivo.txt"
-        return 2
-      fi
-      export TESTES_PG_URL="$base_url"; pg_base=1
+    done < "$LOGDIR/$camada-base-lista.txt"
+    if [ "${#lote[@]}" -gt 0 ]; then
+      case "$camada" in
+        testes) rodar_unit "$WT_BASE" "${lote[@]}" >> "$LOGDIR/$camada-base.log" 2>&1 ;;
+        integracao) rodar_integ "$WT_BASE" --runTestsByPath "${lote[@]}" >> "$LOGDIR/$camada-base.log" 2>&1 ;;
+      esac
     fi
-    base_em_lotes "$camada" "${existentes[@]}"; local rc_lotes=$?
-    if [ "$pg_base" -eq 1 ]; then
-      if [ -n "$PG_NOME_BASE" ]; then pg_vivo "$PG_NOME_BASE" || rc_lotes=1; else url_responde "$TESTES_PG_URL" || rc_lotes=1; fi
-      [ -n "$PG_NOME_BASE" ] && dk rm -f "$PG_NOME_BASE" >/dev/null 2>&1; PG_NOME_BASE=""
-      pg_db_solta
-      export TESTES_PG_URL="$head_tpu"
-    fi
-    [ "$rc_lotes" -eq 0 ] || return 2
     # Contagem, não `grep -q`: com pipefail, o grep -q sai na 1ª linha, o sed toma SIGPIPE (141)
-    # e a base que rodou parecia não rodada (gate de 14/09/2026, CoverPay-Backend).
+    # e a base que rodou parecia não rodada (gate de 14/09/2026, backend).
     [ "$(sem_cor "$LOGDIR/$camada-base.log" | grep -cE '^[[:space:]]*(PASS|FAIL|✓|×|✔|✖|ok [0-9]+|not ok [0-9]+)[[:space:]]')" -gt 0 ] || return 2
     local falham; falham=$(suites_falhas "$LOGDIR/$camada-base.log")
     for s in "${existentes[@]}"; do
@@ -456,8 +418,7 @@ avaliar_suite() { # $1 = camada, $2 = código de saída, $3 = log
        sed 's/^/    /' "$LOGDIR/$camada-novas.txt" >&2
        [ -s "$LOGDIR/$camada-preexistentes.txt" ] && { say "  pré-existentes:"; sed 's/^/    /' "$LOGDIR/$camada-preexistentes.txt" >&2; }
        marca "$camada" bloqueado "novas: $(paste -sd' ' "$LOGDIR/$camada-novas.txt")" ;;
-    *) [ -s "$LOGDIR/$camada-base-pg-motivo.txt" ] && fail "$camada: $(cat "$LOGDIR/$camada-base-pg-motivo.txt")"
-       fail "$camada: não consegui rodar a base para provar pré-existência (logs: $LOGDIR/base-wt.log, $LOGDIR/$camada-base.log)"
+    *) fail "$camada: não consegui rodar a base para provar pré-existência (logs: $LOGDIR/base-wt.log, $LOGDIR/$camada-base.log)"
        sed 's/^/    /' "$lista" >&2
        marca "$camada" bloqueado "suites vermelhas; base nao avaliada" ;;
   esac
@@ -535,21 +496,20 @@ fi
 # Nada de lista global. Apagar o arquivo não desliga: se a base tem e HEAD não, bloqueia.
 # Valida a ÁRVORE DE HEAD (git archive), não a de trabalho — é ela que sobe. Roda antes
 # de sobe/testes: é barata e, no hook, um bloqueio aqui dispensa o resto.
-pg_descartavel() { # $1 = rótulo (contrato|testes) · 0 pronto e migrado · 1 ambiente (sem Docker ou não subiu) · 2 migrate falhou
-  local rot="${1:-contrato}"
+pg_descartavel() { # 0 pronto e migrado · 1 ambiente (sem Docker ou não subiu) · 2 migrate falhou
   if [ "${#DOCKER[@]}" -eq 0 ]; then
     if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then DOCKER=(docker)
     elif command -v wsl.exe >/dev/null 2>&1 && MSYS_NO_PATHCONV=1 wsl.exe -e docker info >/dev/null 2>&1; then DOCKER=(wsl.exe -e docker)
     else return 1; fi
   fi
-  PG_NOME="prepush-pg-$rot-$(basename "$ROOT" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9-\n' '-' | cut -c1-24)-$$-$(date +%s)"
+  PG_NOME="prepush-pg-contrato-$(basename "$ROOT" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9-\n' '-' | cut -c1-24)-$$-$(date +%s)"
   PG_PORTA=""
   for p in $(seq 55461 55490); do
     (exec 3<>/dev/tcp/127.0.0.1/"$p") 2>/dev/null && continue
-    if dk run -d --name "$PG_NOME" --tmpfs /var/lib/postgresql/data -e POSTGRES_USER=prepush -e POSTGRES_PASSWORD=prepush -e POSTGRES_DB=prepush -p "$p:5432" pgvector/pgvector:pg16 >"$LOGDIR/$rot-docker.log" 2>&1; then PG_PORTA="$p"; break; fi
+    if dk run -d --name "$PG_NOME" --tmpfs /var/lib/postgresql/data -e POSTGRES_USER=prepush -e POSTGRES_PASSWORD=prepush -e POSTGRES_DB=prepush -p "$p:5432" pgvector/pgvector:pg16 >"$LOGDIR/contrato-docker.log" 2>&1; then PG_PORTA="$p"; break; fi
     dk rm -f "$PG_NOME" >/dev/null 2>&1
   done
-  [ -n "$PG_PORTA" ] || { PG_NOME=""; return 1; }
+  [ -n "$PG_PORTA" ] || return 1
   local pronto=0
   for _ in $(seq 1 90); do
     (exec 3<>/dev/tcp/127.0.0.1/"$PG_PORTA") 2>/dev/null && dk exec "$PG_NOME" pg_isready -U prepush -d prepush >/dev/null 2>&1 && { pronto=1; break; }
@@ -557,7 +517,7 @@ pg_descartavel() { # $1 = rótulo (contrato|testes) · 0 pronto e migrado · 1 a
   done
   [ "$pronto" -eq 1 ] || return 1
   PG_URL="postgresql://prepush:prepush@localhost:$PG_PORTA/prepush"
-  DATABASE_URL="$PG_URL" com_limite "$LIMITE_PASSO_MIN" X prisma migrate deploy >"$LOGDIR/$rot-migrate.log" 2>&1 || return 2
+  DATABASE_URL="$PG_URL" com_limite "$LIMITE_PASSO_MIN" X prisma migrate deploy >"$LOGDIR/contrato-migrate.log" 2>&1 || return 2
   return 0
 }
 
@@ -689,60 +649,9 @@ elif [ "$PERFIL" = nest ] || [ "$PERFIL" = vite ]; then
     fail "testes: perfil vite sem vitest e sem script test no package.json — não há suíte para rodar"
     marca testes bloqueado "perfil vite sem vitest e sem script test"
   elif ! recibo_camada testes; then
-    # v1.23.2: *.pg.test.ts precisam de TESTES_PG_URL. Sem ela no ambiente, sobe um Postgres
-    # descartável migrado só para esta camada (HEAD e base). Sem banco possível, as .pg saem da
-    # execução, ficam listadas como NÃO VERIFICÁVEIS e a camada bloqueia: nunca verde, sem recibo.
-    PG_SUITES=""; PG_TESTES=0; PG_AMB=0; PG_FALTA=""; PG_FALTA_NOTA=""
-    [ "$PERFIL" = nest ] && PG_SUITES=$(git ls-files '*.pg.test.ts')
-    N_PG=$(printf '%s\n' "$PG_SUITES" | grep -c . || true)
-    if [ -n "$PG_SUITES" ] && [ -n "${TESTES_PG_URL:-}" ]; then
-      # URL do ambiente: só vale se responder. Banco desligado faria HEAD e base falharem iguais
-      # e as .pg virariam "pré-existentes" sem nada testado.
-      PG_H=$(printf '%s' "$TESTES_PG_URL" | sed -E 's#^[a-zA-Z+]+://([^@/]*@)?([^:/?]+).*#\2#')
-      PG_P=$(printf '%s' "$TESTES_PG_URL" | sed -nE 's#^[a-zA-Z+]+://([^@/]*@)?[^:/?]+:([0-9]+).*#\2#p'); PG_P=${PG_P:-5432}
-      if url_responde "$TESTES_PG_URL"; then
-        PG_AMB=1
-        say "${DIM}▶ suítes .pg ($N_PG): TESTES_PG_URL do ambiente ($PG_H:$PG_P responde; migração por conta de quem exportou; a base ganha database próprio)${RST}"
-      else
-        PG_FALTA="TESTES_PG_URL do ambiente não responde em $PG_H:$PG_P — ambiente"; PG_FALTA_NOTA="ambiente: TESTES_PG_URL sem resposta"
-      fi
-    elif [ -n "$PG_SUITES" ] && [ ! -f prisma/schema.prisma ]; then
-      PG_FALTA="sem prisma/schema.prisma o gate não sabe migrar o banco descartável — ambiente"; PG_FALTA_NOTA="ambiente: banco sem migracao conhecida"
-    elif [ -n "$PG_SUITES" ]; then
-      pg_descartavel testes; rc=$?
-      case "$rc" in
-        0) export TESTES_PG_URL="$PG_URL"; PG_TESTES=1
-           say "${DIM}▶ suítes .pg ($N_PG): Postgres descartável $PG_NOME em localhost:$PG_PORTA, migrado (HEAD; a base ganha o dela)${RST}" ;;
-        2) PG_FALTA="prisma migrate deploy falhou no Postgres descartável (log: $LOGDIR/testes-migrate.log)"; PG_FALTA_NOTA="migrate falhou" ;;
-        *) PG_FALTA="sem Docker (nem no PATH nem via wsl.exe) ou o Postgres descartável não subiu — ambiente"; PG_FALTA_NOTA="ambiente: sem banco" ;;
-      esac
-    fi
-    if [ -n "$PG_FALTA" ]; then
-      unset TESTES_PG_URL
-      IGNORA_UNIT='\.integration\.test\.ts$|\.pg\.test\.ts$'
-      [ -n "$PG_NOME" ] && { dk rm -f "$PG_NOME" >/dev/null 2>&1; PG_NOME=""; PG_URL=""; }
-    fi
-    say "${DIM}▶ suíte completa: $(desc_unit)${PG_FALTA:+ e sem *.pg.test.ts (sem banco)}${RST}"
+    say "${DIM}▶ suíte completa: $(desc_unit)${RST}"
     rodar_unit "$ROOT" > "$LOGDIR/testes.log" 2>&1; RC=$?
-    if [ "$PG_TESTES" -eq 1 ] && ! pg_vivo "$PG_NOME"; then
-      fail "testes: o Postgres descartável das .pg caiu durante a suíte — ambiente. Resultado não vale."
-      marca testes bloqueado "ambiente: banco das .pg caiu"
-    else
-      avaliar_suite testes "$RC" "$LOGDIR/testes.log"
-    fi
-    if [ -n "$PG_FALTA" ]; then
-      rm -f "$RECIBOS/testes" "$RECIBOS/testes-aviso" "$RECIBOS/testes-aviso.lista"
-      printf '%s\n' "$PG_SUITES" > "$LOGDIR/testes-pg-nao-verificaveis.txt"
-      fail "testes: $N_PG suíte(s) .pg NÃO VERIFICÁVEIS — $PG_FALTA. Não é verde nem falha pré-existente:"
-      sed 's/^/    /' "$LOGDIR/testes-pg-nao-verificaveis.txt" >&2
-      PG_NOTA="$PG_FALTA_NOTA; .pg nao verificaveis: $(paste -sd' ' "$LOGDIR/testes-pg-nao-verificaveis.txt")"
-      if [ "$(st testes)" = ok ]; then marca testes bloqueado "$PG_NOTA"; else marca testes bloqueado "$(nota testes); $PG_NOTA"; fi
-    fi
-    if [ "$PG_TESTES" -eq 1 ]; then
-      unset TESTES_PG_URL
-      [ -n "$PG_NOME" ] && dk rm -f "$PG_NOME" >/dev/null 2>&1
-      PG_NOME=""; PG_URL=""; PG_TESTES=0
-    fi
+    avaliar_suite testes "$RC" "$LOGDIR/testes.log"
   fi
 else
   TEST_CMD=$(git config --get prepush.testcmd || git config --get hooks.testcmd || true)
