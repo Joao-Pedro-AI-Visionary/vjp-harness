@@ -80,9 +80,9 @@ if [ -f "$CLAUDE_DIR/settings.json" ]; then
   cp "$CLAUDE_DIR/settings.json" "$CLAUDE_DIR/settings.json.pre-bootstrap.$(date +%Y%m%d-%H%M%S)"
   echo "backup do settings.json existente criado"
 fi
-# Template traz paths /home/jp — reescreve para o $HOME e o node atuais.
+# Template traz paths /home/usuario — reescreve para o $HOME e o node atuais.
 NODE_BIN="$(command -v node)"
-sed -e "s|/home/jp|$HOME|g" \
+sed -e "s|/home/usuario|$HOME|g" \
     -e "s|$HOME/.nvm/versions/node/v[0-9.]*/bin/node|$NODE_BIN|g" \
     "$EXPORT/settings.template.json" > "$CLAUDE_DIR/settings.json"
 echo "settings.json instalado (statusline, guard V-JP, MCPs chrome-devtools+gbrain+context7)"

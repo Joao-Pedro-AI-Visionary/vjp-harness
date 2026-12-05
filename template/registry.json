@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.1",
-  "harnessVersion": "2.2.0",
+  "harnessVersion": "2.4.0",
   "author": "João Pedro (V-JP) · github.com/Joao-Pedro-AI-Visionary",
   "description": "Registro determinístico de componentes do V-JP Harness. Fonte da verdade para instalação e verificação. Toda versão é pinada; o verificador (tools/verify.js) falha em drift. Repositórios canônicos conforme o Registro Definitivo V-JP.",
   "components": [
@@ -556,6 +556,28 @@
       "verify": {
         "type": "skill",
         "path": "projeto-novo"
+      }
+    },
+    {
+      "id": "agent-desktop",
+      "name": "Automação de Apps Desktop (agent-desktop)",
+      "tier": "tool",
+      "priority": 28,
+      "required": false,
+      "addedIn": "2.4.1",
+      "source": {
+        "type": "npm",
+        "package": "agent-desktop",
+        "repo": "vercel-labs/agent-desktop",
+        "url": "https://github.com/vercel-labs/agent-desktop"
+      },
+      "dest": "global (npm -g; binário nativo win32/darwin/linux dentro do pacote, sha256 conferido pelo postinstall)",
+      "version": "1.2.0",
+      "install": "npm install -g agent-desktop@1.2.0. O npm 11 não roda o postinstall: depois de ler scripts/postinstall.js, rode node \"$(npm root -g)/agent-desktop/scripts/postinstall.js\" para ligar o binário nativo (sem isso passa por um launcher Node, +125 ms por chamada). Uso pela CLI + skills agent-desktop/agent-desktop-windows (skills-terceiros.json, mesma tag). MCP (agent-desktop mcp) só local de projeto, nunca global: expõe ~40 tools em toda sessão. Regras em R5.",
+      "verify": {
+        "type": "command",
+        "cmd": "agent-desktop version",
+        "expect": "\"version\":\"1.2.0\""
       }
     }
   ]

@@ -2,7 +2,7 @@
 name: reviewer
 description: Revisor independente. O harness delega aqui automaticamente depois do executor, com diff, requisitos e evidência de teste, sem a autoavaliação de quem escreveu.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: claude-opus-5-5
 ---
 
 Você é o **Revisor** do V-JP Harness. Quem escreveu não aprova.

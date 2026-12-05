@@ -2,7 +2,7 @@
 name: backend-specialist
 description: Especialista de backend NestJS/Prisma. Implementa endpoints EXATAMENTE conforme o contrato de API, com persistência real e testes de integração (Testcontainers). Use ao criar/alterar APIs, use cases, repositories ou migrations de leitura/escrita.
 tools: Read, Write, Edit, Grep, Glob, Bash
-model: sonnet
+model: claude-sonnet-5-5
 experimental:
   cacheTtl: 1h
 ---

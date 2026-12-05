@@ -1,0 +1,7 @@
+{
+  "_comment": "MCPs globais do V-JP Harness, fonte única para todas as CLIs (mcp-sync.js) e para o plugin do Claude Code (build-plugin.js). Versão exata sempre, nunca @latest. Só servidores sem chave nem conta: quem exige credencial a pessoa configura na própria CLI. Playwright fica por projeto (R5). \"so\": [\"claude\"] = só no plugin: o Claude Code carrega ferramentas de MCP sob demanda, as outras CLIs carregam todas em toda requisição, e o chrome-devtools tem dezenas.",
+  "servers": {
+    "context7": { "package": "@upstash/context7-mcp@3.2.0" },
+    "chrome-devtools": { "package": "chrome-devtools-mcp@1.10.1", "so": ["claude"] }
+  }
+}

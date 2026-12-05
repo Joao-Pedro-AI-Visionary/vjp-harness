@@ -2,6 +2,44 @@
 
 Formato: versão · data · o que mudou. Histórico anterior à v2: `README.md` (Novidades), `machine/MACHINE.md` §6 e o `git log`.
 
+## 2.4.0 — 2026-10-23 — tudo o que roda na máquina do autor, noutra máquina
+
+### Novo
+- `template/tools/skills-terceiros.js` + `template/config/skills-terceiros.json`: HyperFrames (11 skills), ui-ux-pro-max e impeccable instalados do upstream, no commit fixado.
+  - Os commits foram escolhidos por baterem byte a byte com a máquina do autor (impeccable 4.0.4; o upstream já tem 4.7.0).
+  - Busca rasa, só do commit; skill sem marcador não é sobrescrita; o `--check` acusa versão errada.
+  - O caminho do script do ui-ux-pro-max vira o da pasta instalada, em vez do `C:\Users\…` de antes.
+- `instalar.mjs`: etapa 3/4 das skills de terceiros e `--privado <usuario@host:/caminho.git>` para o plugin privado por SSH, com checagem prévia de acesso.
+- Plugin público ganha `vjp-adversarial-verifier` e `vjp-tdd-library`.
+
+### Limitações conhecidas
+- O `prepush` do pacote ainda é o antigo, de 298 linhas. A versão 1.23.0 só existe instalada na máquina do autor, e copiar exige o modo manutenção do gate.
+
+## 2.3.0 — 2026-10-23 — instalação em qualquer CLI e plugin do Claude Code
+
+Um comando (`node instalar.mjs`) leva o harness a todas as CLIs instaladas, em Windows, macOS e Linux.
+
+### Novo
+- `instalar.mjs`: detecta as CLIs pela pasta de config e roda as três etapas abaixo. Aceita `--dry-run` e `--check`.
+- Plugin do Claude Code `plugins/vjp-harness` + marketplace `.claude-plugin/marketplace.json` (`/plugin install vjp-harness@vjp`), com skills, agentes, regras, hook de guarda e MCPs. Gerado por `template/tools/build-plugin.js` (`--check` acusa drift).
+  - Regras entram por hook SessionStart em partes de até 9.500 caracteres. O Claude Code 2.1.309 entrega inline até 10.000 por hook; acima disso manda só uma prévia. Medido.
+  - O hook se cala quando o `CLAUDE.md` já traz a sentinela, para não cobrar as regras duas vezes.
+  - Nas skills, `~/.claude/skills/<skill>/` vira `${CLAUDE_SKILL_DIR}/`.
+- `template/tools/mcp-sync.js` + `template/config/mcp-global.json`: lista única de MCPs pinados levada a Codex, Gemini, qwen, Cursor, opencode, mimo e kilo, no formato de cada um. Só acrescenta o que falta e não reescreve JSONC com comentário.
+  - context7 3.2.0 vai para todas as CLIs.
+  - chrome-devtools 1.10.1 é `"so": ["claude"]` e fica só no plugin. O Claude Code carrega as ferramentas de MCP sob demanda; as outras CLIs carregam todas em toda requisição.
+- `sync-rules --global` grava as regras também em `~/.config/{opencode,mimocode,kilo}/AGENTS.md` e `~/.qwen/QWEN.md` quando a CLI existe. Sem isso elas caíam no `~/.claude/CLAUDE.md`, que não expande `@imports`.
+- `sync-rules --global --skip-claude --only-installed`: as opções do instalador público. Com `--only-installed`, só recebem arquivos `~/.codex`, `~/.gemini`, `~/.agents` (se alguma CLI que o lê existir) e `~/.vjp-harness` quando há quem os use.
+
+### Mudou
+- `sync-rules --global` **sem flags** (caminho do `machine/bootstrap.sh`) passa a criar também `~/.config/{opencode,mimocode,kilo}/AGENTS.md` e `~/.qwen/QWEN.md` quando essas pastas existem. São blocos gerenciados que preservam o resto do arquivo.
+
+### Limitações conhecidas
+- O hook global de push (`prepush/reinstall.sh`) ainda copia a skill para `~/.claude/skills/prepush`, o que duplica a skill do plugin no Claude Code. Por isso o instalador não o recomenda. Mudar isso é mudança no gate e fica para uma sessão de manutenção.
+- MCP no Codex: se `config.toml` declara `mcp_servers` inline ou pontilhado, o `mcp-sync` não mexe e avisa. Também não mexe em JSONC com comentário. Nos dois casos o `--check` sai 1, porque não verificável não é verde.
+- `XDG_CONFIG_HOME` e `CODEX_HOME` não são respeitados: os caminhos padrão em `~` são os únicos.
+- Caminhos de MiMo Code, Kilo e Qwen foram lidos do código das CLIs instaladas (mimo 0.1.15, kilo 7.4.1, qwen 0.14.5). Só o opencode foi conferido com a própria CLI (`opencode debug config`).
+
 ## 2.2.0 — 2026-10-16 — remoção da camada LLM própria
 
 O João não usa a camada LLM do harness: a execução fica com as CLIs (Claude Code, Codex, AGY, Cursor) e seus subagentes por fase.

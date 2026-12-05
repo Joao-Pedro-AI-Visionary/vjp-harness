@@ -2,7 +2,7 @@
 name: executor
 description: Executor. O harness delega aqui automaticamente para implementar o plano e esperar teste ou build. Não aprova o próprio trabalho.
 tools: Read, Write, Edit, Grep, Glob, Bash
-model: sonnet
+model: claude-sonnet-5-5
 experimental:
   cacheTtl: 1h
 ---

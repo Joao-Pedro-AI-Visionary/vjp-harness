@@ -1,7 +1,7 @@
 # V-JP Harness
 
 > **Autor:** João Pedro (V-JP) · [github.com/Joao-Pedro-AI-Visionary](https://github.com/Joao-Pedro-AI-Visionary)
-> **Versão:** 2.2.0 (fonte: [`VERSION`](./VERSION); histórico em [`CHANGELOG.md`](./CHANGELOG.md)) · Licença MIT · *método de engenharia de software orientado a IA*
+> **Versão:** 2.4.0 (fonte: [`VERSION`](./VERSION); histórico em [`CHANGELOG.md`](./CHANGELOG.md)) · Licença MIT · *método de engenharia de software orientado a IA*
 
 Ecossistema de engenharia de software orientado a IA — empacotado para instalação **determinística** em qualquer projeto.
 
@@ -60,7 +60,53 @@ A superfície do harness fala por **papel**; o nome técnico é só a origem (cr
 
 ---
 
-## Instalação rápida
+## Instalação em qualquer CLI (um comando)
+
+Funciona em Windows, macOS e Linux. Só exige Node ≥ 18.
+
+```bash
+git clone https://github.com/Joao-Pedro-AI-Visionary/vjp-harness.git
+cd vjp-harness
+node instalar.mjs            # --dry-run mostra o plano; --check confere se está em dia
+```
+
+O instalador detecta as CLIs pela pasta de configuração e entrega a cada uma o que ela sabe ler:
+
+| CLI | Regras | Skills | MCPs |
+|---|---|---|---|
+| Claude Code | plugin `vjp-harness@vjp` (hook SessionStart) | plugin | plugin |
+| Codex | `~/.codex/AGENTS.md` | `~/.agents/skills` | `~/.codex/config.toml` |
+| Gemini CLI / Antigravity | `~/.gemini/GEMINI.md` | `~/.gemini/…/skills` | `~/.gemini/settings.json` |
+| opencode | `~/.config/opencode/AGENTS.md` | `~/.agents/skills`, `~/.claude/skills` | `opencode.json(c)` |
+| MiMo Code | `~/.config/mimocode/AGENTS.md` | idem opencode | `mimocode.json(c)` |
+| Kilo | `~/.config/kilo/AGENTS.md` | idem opencode | `kilo.json(c)` |
+| Qwen Code | `~/.qwen/QWEN.md` | `~/.agents/skills` | `~/.qwen/settings.json` |
+| Cursor | por projeto (`install.sh`) | por projeto | `~/.cursor/mcp.json` |
+
+Só no Claude Code, sem clonar:
+
+```
+/plugin marketplace add Joao-Pedro-AI-Visionary/vjp-harness
+/plugin install vjp-harness@vjp
+```
+
+Garantias: o instalador não cria pasta de CLI que você não usa e não sobrescreve servidor MCP que já existe. JSONC com comentário não é reescrito, vira aviso. Também não grava chave nenhuma: MCP que exige conta (Brave, Notion…) você adiciona na sua CLI. As versões ficam pinadas numa lista só (`template/config/mcp-global.json`), a mesma do plugin.
+
+Custo de contexto: as regras (~23 mil caracteres) entram uma vez por sessão. No Claude Code vão em 3 partes, porque ele só entrega inline até 10.000 caracteres por hook. Skills e agentes custam só a descrição até serem usados. Se o seu `CLAUDE.md` já importa as regras, o plugin não as repete.
+
+Skills de terceiros (HyperFrames, ui-ux-pro-max, impeccable) vêm do repositório original de cada uma, no commit fixado em `template/config/skills-terceiros.json`. O código delas não é copiado para cá. Uma pasta de skill que você já tem, sem o marcador `.vjp-terceiros.json`, nunca é sobrescrita.
+
+Quem mantém: `plugins/vjp-harness/` é gerado. Edite as fontes (`core/`, `machine/export/skills/`, `template/agents/`, `template/config/mcp-global.json`) e rode `node template/tools/build-plugin.js`. O `--check` acusa drift.
+
+### Pacote privado (só o autor)
+
+Skills que citam clientes ficam no plugin `vjp-privado`, servido só por SSH. Noutra máquina (Mac incluso):
+
+1. Copie a chave do servidor para `~/.ssh/` com permissão `600` e conecte uma vez, conferindo a impressão digital: `ssh -i ~/.ssh/<chave> ubuntu@<servidor>`.
+2. Em `~/.ssh/config`, ligue a chave ao host (`Host <servidor>` · `User ubuntu` · `IdentityFile ~/.ssh/<chave>`). Sem isso, o git do Claude Code não acha a chave.
+3. `node instalar.mjs --privado ubuntu@<servidor>:/srv/git-privado/vjp-privado.git`. O formato `ssh://` não é aceito pelo Claude Code.
+
+## Instalação por projeto
 
 Para um colega instalar do zero, em macOS, Linux ou Windows (Git Bash / WSL — o `install.sh` é bash; no PowerShell nativo o checklist roda com `node`, o instalador não):
 
