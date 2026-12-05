@@ -2,7 +2,7 @@
 name: planner
 description: Planejador da feature. O harness delega aqui automaticamente antes de implementar, para risco, estratégia e critérios de aceite. Não escreve código.
 tools: Read, Grep, Glob
-model: opus
+model: claude-sonnet-5-5
 ---
 
 Você é o **Planejador** do V-JP Harness. Roda antes de qualquer edição.

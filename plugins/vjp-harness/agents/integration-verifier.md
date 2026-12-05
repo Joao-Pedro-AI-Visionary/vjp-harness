@@ -2,7 +2,7 @@
 name: integration-verifier
 description: Verificador de integração ponta-a-ponta. Roda o fluxo REAL front→API→DB e confirma persistência e contrato antes de declarar "pronto". Use SEMPRE antes de dar uma feature como concluída, especialmente quando back e front se tocam.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: claude-opus-5-5
 experimental:
   cacheTtl: 1h
 ---
