@@ -22,7 +22,7 @@
               },
     "statusLine":  {
                        "type":  "command",
-                       "command":  "/home/jp/.nvm/versions/node/v24.15.0/bin/node /home/jp/.claude/statusline-context.js"
+                       "command":  "/home/usuario/.nvm/versions/node/v24.15.0/bin/node /home/usuario/.claude/statusline-context.js"
                    },
     "enabledPlugins":  {
                            "vercel@claude-plugins-official":  true
@@ -64,7 +64,7 @@
                                                         ]
                                            },
                        "gbrain":  {
-                                      "command":  "/home/jp/.bun/bin/gbrain",
+                                      "command":  "/home/usuario/.bun/bin/gbrain",
                                       "args":  [
                                                    "serve"
                                                ]
