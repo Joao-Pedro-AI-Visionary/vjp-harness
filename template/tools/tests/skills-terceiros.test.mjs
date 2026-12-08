@@ -82,6 +82,20 @@ test('skill da pessoa (sem marcador) não é sobrescrita: vira aviso e o --check
   assert.equal(silence(() => main(['--check', '--home', home, '--config', cfg, '--cache', tmp()])), 1);
 });
 
+test('skill mantida fora do instalador (sem marcador, listada na config) não é tocada e o --check sai 0', () => {
+  const u = upstream();
+  const home = tmp();
+  const dest = path.join(home, '.claude/skills/demo');
+  fs.mkdirSync(dest, { recursive: true });
+  fs.writeFileSync(path.join(dest, 'SKILL.md'), 'versão da pessoa\n');
+  const cfg = path.join(tmp(), 'cfg.json');
+  fs.writeFileSync(cfg, JSON.stringify({ mantidasForaDoInstalador: ['demo'], fontes: [fonte(u, u.v1)] }));
+  assert.equal(silence(() => main(['--check', '--home', home, '--config', cfg, '--cache', tmp()])), 0);
+  assert.equal(silence(() => main(['--home', home, '--config', cfg, '--cache', tmp()])), 0);
+  assert.equal(fs.readFileSync(path.join(dest, 'SKILL.md'), 'utf8'), 'versão da pessoa\n');
+  assert.ok(!fs.existsSync(path.join(dest, '.vjp-terceiros.json')));
+});
+
 test('--check acusa versão velha; reinstalar troca para o commit novo e remove arquivo que saiu', () => {
   const u = upstream();
   const home = tmp();
