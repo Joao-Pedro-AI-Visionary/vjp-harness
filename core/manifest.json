@@ -24,6 +24,12 @@
       "description": "Protocolo V-JP para começar um projeto do zero: Fase 0 (ambiente) → perguntas → arquitetura → benchmark tecnológico global com gate de aprovação → escala → orçamento de IA → orquestração → implementação → assets/browser → revisão independente e adversarial → git/PR → limpeza → entrega verificada, com o FORMATO OBRIGATÓRIO. Use quando o usuário disser projeto novo, começar do zero, novo app, novo sistema ou novo MVP.",
       "body": "protocolo/00-projeto-novo.md",
       "referencesDir": "protocolo/fases"
+    },
+    {
+      "name": "vjp-front",
+      "description": "Use ao criar, alterar ou revisar tela, componente, CSS, layout, formulário, landing page, dashboard ou acessibilidade de front (HTML, React, Next, Vite, Tailwind). Traz as skills de front a usar antes de implementar e na revisão: ui-ux-pro-max, frontend-design, impeccable e as skills de front instaladas.",
+      "body": "protocolo/00-front.md",
+      "referencesDir": "protocolo/front"
     }
   ],
   "conditionalRules": [
@@ -31,6 +37,11 @@
       "id": "vjp-projeto-novo",
       "description": "Use ao iniciar um projeto do zero (projeto novo, novo app, novo sistema, novo MVP) — siga a skill projeto-novo.",
       "body": "Ao começar um **projeto novo**, siga a skill `projeto-novo` (`.agents/skills/projeto-novo/SKILL.md`; no Claude Code, `.claude/skills/projeto-novo/SKILL.md`). Comece pela **Fase 0 — Ambiente** e não inicie a implementação principal antes do **gate de aprovação** do João (FORMATO OBRIGATÓRIO de 10 itens). O checklist resumido está nas regras globais (\"Checklist — projeto novo\")."
+    },
+    {
+      "id": "vjp-front",
+      "description": "Use ao criar, alterar ou revisar tela, componente, CSS, layout, formulário, landing page ou dashboard de front — siga a skill vjp-front antes de implementar e na revisão.",
+      "body": "Ao mexer em **front** (tela, componente, CSS, layout, formulário, landing page, dashboard ou acessibilidade), siga a skill `vjp-front` (`.agents/skills/vjp-front/SKILL.md`; no Claude Code, `.claude/skills/vjp-front/SKILL.md`). Use `ui-ux-pro-max` (ou `frontend-design`) antes de implementar, e as skills de front instaladas que cobrem o assunto. Na revisão, rode a checagem de acessibilidade da mesma skill."
     }
   ],
   "executionRulesForAgentRules": "30-execucao.md",
