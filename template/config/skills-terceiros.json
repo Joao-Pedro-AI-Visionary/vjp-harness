@@ -1,5 +1,7 @@
 {
   "_comment": "Skills de terceiros instaladas por skills-terceiros.js direto do repositório original, no commit fixado (R6: nada de última versão implícita). Para atualizar: escolha o commit novo, troque aqui e rode node template/tools/skills-terceiros.js. Commits escolhidos em 23/10/2026 por baterem byte a byte com o que roda na máquina do autor.",
+  "mantidasForaDoInstalador": ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use"],
+  "_mantidasNota": "Skills que já existiam antes do instalador, sem .vjp-terceiros.json. Contam como existentes no --check e nunca são tocadas nem apagadas. Para o harness assumir uma delas, apague a pasta à mão e rode o instalador.",
   "fontes": [
     {
       "_nota": "HyperFrames (HeyGen), Apache 2.0. Commit de 20/10/2026.",

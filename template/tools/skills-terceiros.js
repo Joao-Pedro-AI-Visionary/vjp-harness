@@ -52,7 +52,7 @@ function clonar(fonte, cacheDir) {
   return dir;
 }
 
-export function planTerceiros(home, fontes, { cacheDir }) {
+export function planTerceiros(home, fontes, { cacheDir, mantidas = [] }) {
   const raizes = [];
   if (fs.existsSync(path.join(home, '.claude'))) raizes.push(path.join(home, '.claude', 'skills'));
   if (LEEM_AGENTS.some((d) => fs.existsSync(path.join(home, d)))) raizes.push(path.join(home, '.agents', 'skills'));
@@ -67,6 +67,7 @@ export function planTerceiros(home, fontes, { cacheDir }) {
           nome, destino, repo: fonte.repo, commit: fonte.commit,
           arquivos: () => { gitDir ??= clonar(fonte, cacheDir); return lerSkill(gitDir, fonte.commit, caminho); },
           troca: fonte.troca || [],
+          mantida: mantidas.includes(nome),
         });
       }
     }
@@ -78,11 +79,12 @@ function marcador(destino) {
   try { return JSON.parse(fs.readFileSync(path.join(destino, MARCADOR), 'utf8')); } catch { return null; }
 }
 
-// Estado de cada op: 'ok' (commit certo), 'faltando', 'velha' (outro commit) ou 'da-pessoa' (sem marcador).
+// Estado de cada op: 'ok' (commit certo), 'faltando', 'velha' (outro commit), 'da-pessoa' (sem marcador)
+// ou 'mantida' (sem marcador, mas listada em mantidasForaDoInstalador: existe fora do instalador e não é tocada).
 export function estado(op) {
   if (!fs.existsSync(op.destino)) return 'faltando';
   const m = marcador(op.destino);
-  if (!m) return 'da-pessoa';
+  if (!m) return op.mantida ? 'mantida' : 'da-pessoa';
   return m.commit === op.commit && m.repo === op.repo ? 'ok' : 'velha';
 }
 
@@ -90,7 +92,7 @@ export function aplicar(ops, { quiet = false } = {}) {
   const pulados = [];
   for (const op of ops) {
     const st = estado(op);
-    if (st === 'ok') continue;
+    if (st === 'ok' || st === 'mantida') continue;
     if (st === 'da-pessoa') { pulados.push(op); console.error(`⚠ pula    ${op.nome} → ${op.destino}: pasta existente sem ${MARCADOR} (não é do harness)`); continue; }
     const arquivos = op.arquivos();
     const dirDest = op.destino.replace(/\\/g, '/');
@@ -129,9 +131,10 @@ export function main(argv = process.argv.slice(2)) {
   }
   const cacheDir = opt.cache || path.join(opt.home, '.cache', 'vjp-harness', 'terceiros');
   let ops;
-  try { ops = planTerceiros(opt.home, JSON.parse(fs.readFileSync(opt.config, 'utf8')).fontes, { cacheDir }); } catch (e) { console.error(`✗ skills-terceiros: ${e.message}`); return 1; }
+  let cfg;
+  try { cfg = JSON.parse(fs.readFileSync(opt.config, 'utf8')); ops = planTerceiros(opt.home, cfg.fontes, { cacheDir, mantidas: cfg.mantidasForaDoInstalador || [] }); } catch (e) { console.error(`✗ skills-terceiros: ${e.message}`); return 1; }
   if (opt.check) {
-    const ruins = ops.map((o) => [o, estado(o)]).filter(([, s]) => s !== 'ok');
+    const ruins = ops.map((o) => [o, estado(o)]).filter(([, s]) => s !== 'ok' && s !== 'mantida');
     for (const [o, s] of ruins) console.error(`${s.toUpperCase().padEnd(9)} ${o.nome} → ${o.destino}`);
     if (ruins.length) { console.error(`✗ skills-terceiros --check: ${ruins.length} de ${ops.length} fora do commit fixado (ou não verificável).`); return 1; }
     console.log(`✔ skills-terceiros --check: ${ops.length} instalação(ões) no commit fixado`);
