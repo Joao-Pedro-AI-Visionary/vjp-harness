@@ -309,13 +309,46 @@ suites_falhas() {
       done | sort -u
 }
 PG_URL=""
+# A CLI do jest troca a lista inteira `testPathIgnorePatterns` do jest.config.* do repo testado (inclusive o `/node_modules/`
+# padrão): antes de excluir, o gate repete a lista do repo, lida com `jest --showConfig` e guardada por diretório (v1.23.5).
+IGNORA_CONFIG_DIR=""; IGNORA_CONFIG_VAL=""
+ignuras_do_config() { # $1 = diretório do repo · deixa em IGNORA_CONFIG_VAL um testPathIgnorePatterns do jest.config.* por linha; vazio se não deu para ler
+  [ "$IGNORA_CONFIG_DIR" = "$1" ] && return 0
+  IGNORA_CONFIG_DIR="$1"; IGNORA_CONFIG_VAL=""
+  local out
+  # O --showConfig imprime um JSON ({configs:[...], globalConfig, version}); o campo é procurado em qualquer nível.
+  out=$(cd "$1" && FORCE_COLOR=0 NO_COLOR=1 com_limite "$LIMITE_TESTES_MIN" X jest --showConfig 2>/dev/null | node -e '
+    let s = "";
+    process.stdin.on("data", (d) => { s += d; }).on("end", () => {
+      let c = null;
+      for (let i = s.indexOf("{"); i >= 0 && c === null; i = s.indexOf("{", i + 1)) { try { c = JSON.parse(s.slice(i)); } catch {} }
+      if (c === null) process.exit(1);
+      const achados = [];
+      (function anda(v) {
+        if (!v || typeof v !== "object") return;
+        if (Array.isArray(v.testPathIgnorePatterns)) for (const p of v.testPathIgnorePatterns) if (typeof p === "string" && p && !achados.includes(p)) achados.push(p);
+        for (const k of Object.keys(v)) anda(v[k]);
+      })(c);
+      for (const p of achados) console.log(p);
+    });
+  ') || out=""
+  IGNORA_CONFIG_VAL="$out"
+  [ -n "$out" ] || warn "jest --showConfig não devolveu testPathIgnorePatterns em $1: valem só as exclusões do gate, não as do jest.config.*"
+  return 0
+}
 rodar_unit() { # $1 = diretório; resto = suítes (vazio = todas)
   local dir="$1"; shift
-  # v1.23.5 (10/12/2026, backend nest): --testPathIgnorePatterns na linha de comando substitui a lista do jest.config.ts do repo testado; sem PRUMO_MOTOR_DIR o *.motor.test.ts (CoverPay: prumo-motor) roda sem o motor e falha, então o gate o exclui junto.
-  local IGNURA_UNIT='\.integration\.test\.ts$'
-  case "${PRUMO_MOTOR_DIR:-}" in '') IGNURA_UNIT='\.integration\.test\.ts$|\.motor\.test\.ts$' ;; esac
+  # v1.23.5 (10/12/2026, backend nest): sem PRUMO_MOTOR_DIR as suítes do motor Prumo (*.motor.test.ts, *.motor.pg.test.ts)
+  # rodam sem o motor e falham, então o gate as exclui junto com *.integration.test.ts; a lista do repo vem depois dela.
+  local IGNURA_UNIT='\.integration\.test\.ts$' cfg
+  case "${PRUMO_MOTOR_DIR:-}" in '') IGNURA_UNIT="$IGNURA_UNIT|\.motor\.(pg\.)?test\.ts$" ;; esac
   case "$PERFIL" in
-    nest) (cd "$dir" && FORCE_COLOR=0 NODE_OPTIONS="--max-old-space-size=4096" com_limite "$LIMITE_TESTES_MIN" X jest --testPathIgnorePatterns "$IGNURA_UNIT" --maxWorkers=50% --workerIdleMemoryLimit=1024MB ${1:+--runTestsByPath} "$@") ;;
+    nest)
+      # Fora do subshell do jest para a leitura valer para os lotes da prova de pré-existência (mesmo diretório).
+      ignuras_do_config "$dir"
+      cfg=$(printf '%s' "$IGNORA_CONFIG_VAL" | paste -sd'|' -)
+      [ -n "$cfg" ] && IGNURA_UNIT="$IGNURA_UNIT|$cfg"
+      (cd "$dir" && FORCE_COLOR=0 NODE_OPTIONS="--max-old-space-size=4096" com_limite "$LIMITE_TESTES_MIN" X jest --testPathIgnorePatterns "$IGNURA_UNIT" --maxWorkers=50% --workerIdleMemoryLimit=1024MB ${1:+--runTestsByPath} "$@") ;;
     vite)
       case "$VITE_RUNNER" in
         vitest) (cd "$dir" && NO_COLOR=1 com_limite "$LIMITE_TESTES_MIN" X vitest run "$@") ;;
@@ -331,7 +364,7 @@ rodar_unit() { # $1 = diretório; resto = suítes (vazio = todas)
 }
 desc_unit() {
   case "$PERFIL:$VITE_RUNNER" in
-    nest:*) echo 'jest (tudo menos *.integration.test.ts)' ;;
+    nest:*) if [ -z "${PRUMO_MOTOR_DIR:-}" ]; then echo 'jest (tudo menos *.integration.test.ts, *.motor.test.ts e *.motor.pg.test.ts)'; else echo 'jest (tudo menos *.integration.test.ts)'; fi ;;
     vite:vitest) echo 'vitest run' ;;
     vite:cra) echo 'react-scripts test --watchAll=false (repo jest)' ;;
     vite:script) echo "$PM test (sem vitest: script test do repo)" ;;
