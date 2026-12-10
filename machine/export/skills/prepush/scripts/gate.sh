@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# prepush — gate mecânico (v1.23.4). Roda em Git Bash (Windows) e WSL.
+# prepush — gate mecânico (v1.23.5). Roda em Git Bash (Windows) e WSL.
 #
 # Uso:  gate.sh [--base <branch>] [--no-rebase] [--hook] [--skip=a,b,c] [--json <arquivo>]
 #                 [--imprime-base]
@@ -41,7 +41,7 @@
 # Código: 0 ok · 1 bloqueado · 2 uso/ambiente.
 # ---------------------------------------------------------------------------
 set -uo pipefail
-GATE_VERSAO="1.23.4"
+GATE_VERSAO="1.23.5"
 GATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CAMADAS="sync segredos estatico contrato sobe testes integracao colisao cobertura"
 OBRIGATORIAS="sync segredos sobe testes integracao contrato"
@@ -311,8 +311,11 @@ suites_falhas() {
 PG_URL=""
 rodar_unit() { # $1 = diretório; resto = suítes (vazio = todas)
   local dir="$1"; shift
+  # v1.23.5 (10/12/2026, backend nest): --testPathIgnorePatterns na linha de comando substitui a lista do jest.config.ts do repo testado; sem PRUMO_MOTOR_DIR o *.motor.test.ts (CoverPay: prumo-motor) roda sem o motor e falha, então o gate o exclui junto.
+  local IGNURA_UNIT='\.integration\.test\.ts$'
+  case "${PRUMO_MOTOR_DIR:-}" in '') IGNURA_UNIT='\.integration\.test\.ts$|\.motor\.test\.ts$' ;; esac
   case "$PERFIL" in
-    nest) (cd "$dir" && FORCE_COLOR=0 NODE_OPTIONS="--max-old-space-size=4096" com_limite "$LIMITE_TESTES_MIN" X jest --testPathIgnorePatterns '\.integration\.test\.ts$' --maxWorkers=50% --workerIdleMemoryLimit=1024MB ${1:+--runTestsByPath} "$@") ;;
+    nest) (cd "$dir" && FORCE_COLOR=0 NODE_OPTIONS="--max-old-space-size=4096" com_limite "$LIMITE_TESTES_MIN" X jest --testPathIgnorePatterns "$IGNURA_UNIT" --maxWorkers=50% --workerIdleMemoryLimit=1024MB ${1:+--runTestsByPath} "$@") ;;
     vite)
       case "$VITE_RUNNER" in
         vitest) (cd "$dir" && NO_COLOR=1 com_limite "$LIMITE_TESTES_MIN" X vitest run "$@") ;;
