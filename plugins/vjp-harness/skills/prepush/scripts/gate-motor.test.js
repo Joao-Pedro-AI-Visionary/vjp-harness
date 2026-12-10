@@ -5,7 +5,8 @@
 // lista inteira `testPathIgnorePatterns` do jest.config.* do repo testado, inclusive o `/node_modules/` padrão, e faz
 // voltar a rodar suítes que o repo excluía. As suítes `*.motor.test.ts` e `*.motor.pg.test.ts` só passam com o motor no
 // ar (PRUMO_MOTOR_DIR). Sem a variável o gate as exclui, repetindo antes a lista do repo, lida com `jest --showConfig`.
-// Com a variável definida ficam só `*.integration.test.ts` mais a lista do repo.
+// Com a variável definida ficam só `*.integration.test.ts` mais a lista do repo. A leitura usa só builtins do bash e o node:
+// o Git Bash pode ser aberto sem coreutils no PATH.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -20,14 +21,15 @@ const fwd = (p) => p.replace(/\\/g, '/');
 const INTEGRACAO = '\\.integration\\.test\\.ts$';
 const MOTOR = '\\.motor\\.(pg\\.)?test\\.ts$';
 
-// Recorte da saída real de `jest --showConfig` no Windows (jest 27.5.1 e 30.5.2, mesmo formato): {configs, globalConfig,
-// version}, com os padrões como o jest os imprime depois de normalizar o config. O caminho é um exemplo no formato observado.
+// Fixtures escritos à mão no formato de `jest --showConfig` observado no Windows com jest 27.5.1 e 30.5.2 (mesmo formato):
+// {configs, globalConfig, version}, com os caminhos como o jest os imprime depois de normalizar o config (barras invertidas
+// dobradas no JSON). Os nomes de arquivos e diretórios são inventados; não é uma captura de saída real.
 const MOSTRA_CONFIG_WIN = {
   configs: [{ testPathIgnorePatterns: ['\\\\node_modules\\\\', 'C:\\\\repo\\\\src\\\\excluido\\\\', '.pg.test.ts$', '.redis.test.ts$|.ia.test.ts$'] }],
   globalConfig: {},
   version: '30.5.2',
 };
-// Os mesmos padrões como estão escritos no jest.config.* (sem a normalização do Windows; saída do Linux não capturada).
+// Os mesmos padrões como ficariam escritos no jest.config.* (sem a normalização do Windows; a saída do Linux não foi capturada).
 const MOSTRA_CONFIG_POSIX = {
   configs: [{ testPathIgnorePatterns: ['/node_modules/', '/repo/src/excluido/', '\\.pg\\.test\\.ts$', '\\.redis\\.test\\.ts$|\\.ia\\.test\\.ts$'] }],
   globalConfig: {},
@@ -49,9 +51,20 @@ function funcaoDoGate(nome) {
   return linhas.slice(ini, fim + 1).join('\n');
 }
 
+// O ambiente do teste sem o PATH: quem chama passa o PATH explícito (o herdado ou um reduzido). A variável do dev nunca vaza.
+const AMBIENTE = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^prumo_motor_dir$|^path$/i.test(k)));
+// No PATH só o diretório do node: no Windows o Git Bash vem por caminho absoluto (BASH acima) e fica fora; nos outros sistemas
+// o bash só é achado pelo nome, então o diretório dele entra também.
+function pathSoNode() {
+  if (BASH !== 'bash') return path.dirname(process.execPath);
+  const r = spawnSync('bash', ['-c', 'command -v bash'], { encoding: 'utf8', env: AMBIENTE });
+  assert.strictEqual(r.status, 0, `bash não achado no PATH: ${r.stderr}`);
+  return [path.dirname(r.stdout.trim()), path.dirname(process.execPath)].join(path.delimiter);
+}
+
 // Roda as funções reais do gate no perfil nest. com_limite e X só repassam os argumentos (no-op aqui). O jest é um eco,
 // exceto no `--showConfig`: responde com o arquivo `mostra` (ou falha quando o arquivo não existe) e conta a chamada.
-// O ambiente vem explícito: a variável do dev nunca vaza para o teste.
+// O script só usa builtins do bash e o node: roda também com PATH sem coreutils.
 function rodarGate(dir, env, mostra, chamadas = 1) {
   const contagem = path.join(dir, 'showconfig.txt');
   const script = [
@@ -63,12 +76,11 @@ function rodarGate(dir, env, mostra, chamadas = 1) {
     'warn() { say "$*"; }',
     'com_limite() { shift; "$@"; }',
     'X() { "$@"; }',
-    'jest() { if [ "$1" = --showConfig ]; then printf "1\\n" >> "$CONTAGEM"; [ -r "$MOSTRA" ] || return 1; cat "$MOSTRA"; else printf "%s\\n" "$@"; fi; }',
+    'jest() { if [ "$1" = --showConfig ]; then printf "1\\n" >> "$CONTAGEM"; [ -r "$MOSTRA" ] || return 1; printf "%s\\n" "$( < "$MOSTRA" )"; else printf "%s\\n" "$@"; fi; }',
     `PERFIL=nest; VITE_RUNNER=; LIMITE_TESTES_MIN=240; IGNORA_CONFIG_DIR=; IGNORA_CONFIG_VAL=; RST=; CONTAGEM='${fwd(contagem)}'; MOSTRA='${fwd(mostra || "")}'; ${env}`,
     ...Array.from({ length: chamadas }, () => `rodar_unit '${fwd(dir)}'`),
   ].join('\n');
-  const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^prumo_motor_dir$/i.test(k)));
-  const r = spawnSync(BASH, ['-c', script], { encoding: 'utf8', timeout: 60_000, env: { ...base, ...env } });
+  const r = spawnSync(BASH, ['-c', script], { encoding: 'utf8', timeout: 60_000, env: { ...AMBIENTE, PATH: process.env.PATH, ...env } });
   assert.strictEqual(r.status, 0, `rodar_unit saiu ${r.status}:\n${r.stderr}`);
   const args = r.stdout.split('\n');
   const i = args.indexOf('--testPathIgnorePatterns');
@@ -154,24 +166,29 @@ test('sem PRUMO_MOTOR_DIR: *.motor.pg.test.ts sai pelo gate mesmo quando o repo 
   }
 });
 
-// Sem a lista do repo a suíte rodaria com o `--testPathIgnorePatterns` do gate sozinho, como antes; uma alternância vazia
-// no fim (`...|`) casaria todo caminho e o jest não rodaria suíte nenhuma.
-test('jest --showConfig falha ou não imprime JSON: fica só com as exclusões do gate e avisa no log', () => {
-  for (const [titulo, conteudo] of [
-    ['falhou (rc 1)', null],
-    ['saída sem JSON', 'ts-jest[deprecation] (linha 1)'],
-    ['JSON sem o campo', JSON.stringify({ configs: [{ rootDir: '/repo' }], version: '30.5.2' })],
+// Sem a lista do repo a suíte rodaria com o `--testPathIgnorePatterns` do gate sozinho e voltaria a rodar o que está em
+// node_modules: a leitura falhada, por qualquer motivo, deixa o `/node_modules/` do jest junto das exclusões do gate e avisa
+// no log com o código de saída. Uma alternância vazia no fim (`...|`) casaria todo caminho e o jest não rodaria suíte nenhuma.
+// No Windows o jest troca `/` por `\\` ao ler cada padrão (replacePathSepForRegex, igual no jest 27 e 30), então o `/node_modules/`
+// literal também vale lá para `C:\repo\node_modules\...`; o teste aplica `new RegExp` no padrão cru e não simula essa troca.
+test('jest --showConfig falha ou não traz a lista: fica o /node_modules/ do jest com as exclusões do gate e avisa no log', () => {
+  for (const [titulo, conteudo, arquivo, env, rc] of [
+    ['falhou (rc 1)', null, 'nao-existe.json', {}, 1],
+    ['saída sem JSON', 'ts-jest[deprecation] (linha 1)', 'showconfig.json', {}, 1],
+    ['JSON sem o campo (rc 0, lista vazia)', JSON.stringify({ configs: [{ rootDir: '/repo' }], version: '30.5.2' }), 'showconfig.json', {}, 0],
+    ['node fora do PATH (rc 127)', JSON.stringify(MOSTRA_CONFIG_WIN), 'showconfig.json', { PATH: '' }, 127],
   ]) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-motor-'));
     try {
-      const mostra = path.join(dir, 'showconfig.json');
+      const mostra = path.join(dir, arquivo);
       if (conteudo !== null) fs.writeFileSync(mostra, conteudo);
-      const { padrao, stderr } = rodarGate(dir, {}, conteudo === null ? path.join(dir, 'nao-existe.json') : mostra);
+      const { padrao, stderr } = rodarGate(dir, env, mostra);
       const re = regexDo(padrao);
       assert.ok(!padrao.endsWith('|'), `o jest recebeu --testPathIgnorePatterns "${padrao}"; alternância vazia no fim exclui tudo`);
-      casam(re, ['foo.integration.test.ts', 'foo.motor.test.ts', 'foo.motor.pg.test.ts']);
-      naoCasam(re, ['foo.pg.test.ts', 'foo.redis.test.ts']);
+      casam(re, ['foo.integration.test.ts', 'foo.motor.test.ts', 'foo.motor.pg.test.ts', '/repo/node_modules/foo.test.ts']);
+      naoCasam(re, ['foo.pg.test.ts', 'foo.redis.test.ts', 'foo.unit.test.ts']);
       assert.match(stderr, /showConfig/, `${titulo}: faltou o aviso de que a lista do repo não foi lida`);
+      assert.ok(stderr.includes(`(rc ${rc})`), `${titulo}: o aviso devia trazer o código de saída ${rc}; log:\n${stderr}`);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -192,6 +209,33 @@ test('a lista do repo é lida uma vez por diretório', () => {
     } finally {
       fs.rmSync(outro, { recursive: true, force: true });
     }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a lista do repo é montada sem utilitário do coreutils: só builtins do bash e o node', () => {
+  for (const nome of ['ignuras_do_config', 'rodar_unit']) {
+    assert.ok(!/(^|[^-\w])paste([^-\w]|$)/.test(funcaoDoGate(nome)), `${nome} no gate.sh chama paste; o Git Bash pode ser aberto sem coreutils no PATH`);
+  }
+});
+
+// O cenário real do nit: Git Bash aberto com o PATH sem coreutils. Se o PATH de teste ainda tiver algum (bash e coreutils no
+// mesmo diretório, fora do Windows), o teste declara que o cenário não foi exerciciado em vez de fingir que passou.
+test('com PATH sem coreutils (só o diretório do node) a lista do repo ainda chega ao jest e a falha ainda avisa', (t) => {
+  const PATH_DIR = pathSoNode();
+  const acha = spawnSync(BASH, ['-c', 'command -v paste cat sed grep'], { encoding: 'utf8', env: { ...AMBIENTE, PATH: PATH_DIR } });
+  if (acha.status === 0) t.diagnostic(`o PATH de teste ainda tem coreutils (${acha.stdout.trim().split('\n').join(', ')}): cenário sem coreutils não exerciciado neste ambiente`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-motor-'));
+  try {
+    const mostra = path.join(dir, 'showconfig.json');
+    fs.writeFileSync(mostra, JSON.stringify(MOSTRA_CONFIG_WIN));
+    const re = regexDo(rodarGate(dir, { PATH: PATH_DIR }, mostra).padrao);
+    casam(re, ['foo.motor.test.ts', 'foo.motor.pg.test.ts', 'foo.integration.test.ts', 'foo.pg.test.ts', 'C:\\repo\\node_modules\\x.test.ts']);
+    naoCasam(re, ['foo.unit.test.ts', 'foo.motor.test.tsx']);
+    const sem = rodarGate(dir, { PATH: PATH_DIR }, path.join(dir, 'nao-existe.json'));
+    assert.match(sem.stderr, /showConfig/, 'com PATH sem coreutils e --showConfig falho, faltou o aviso');
+    casam(regexDo(sem.padrao), ['foo.motor.test.ts', '/repo/node_modules/foo.test.ts']);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

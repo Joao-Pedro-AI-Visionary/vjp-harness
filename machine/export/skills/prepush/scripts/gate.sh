@@ -311,11 +311,12 @@ suites_falhas() {
 PG_URL=""
 # A CLI do jest troca a lista inteira `testPathIgnorePatterns` do jest.config.* do repo testado (inclusive o `/node_modules/`
 # padrão): antes de excluir, o gate repete a lista do repo, lida com `jest --showConfig` e guardada por diretório (v1.23.5).
+# A leitura usa só builtins do bash e o node (que o jest já exige); falhou por qualquer motivo, fica o `/node_modules/` do jest e avisa.
 IGNORA_CONFIG_DIR=""; IGNORA_CONFIG_VAL=""
-ignuras_do_config() { # $1 = diretório do repo · deixa em IGNORA_CONFIG_VAL um testPathIgnorePatterns do jest.config.* por linha; vazio se não deu para ler
+ignuras_do_config() { # $1 = diretório do repo · deixa em IGNORA_CONFIG_VAL um testPathIgnorePatterns do jest.config.* por linha; `/node_modules/` quando não deu para ler (avisa)
   [ "$IGNORA_CONFIG_DIR" = "$1" ] && return 0
-  IGNORA_CONFIG_DIR="$1"; IGNORA_CONFIG_VAL=""
-  local out
+  IGNORA_CONFIG_DIR="$1"; IGNORA_CONFIG_VAL="/node_modules/"
+  local out rc=0
   # O --showConfig imprime um JSON ({configs:[...], globalConfig, version}); o campo é procurado em qualquer nível.
   out=$(cd "$1" && FORCE_COLOR=0 NO_COLOR=1 com_limite "$LIMITE_TESTES_MIN" X jest --showConfig 2>/dev/null | node -e '
     let s = "";
@@ -331,9 +332,9 @@ ignuras_do_config() { # $1 = diretório do repo · deixa em IGNORA_CONFIG_VAL um
       })(c);
       for (const p of achados) console.log(p);
     });
-  ') || out=""
-  IGNORA_CONFIG_VAL="$out"
-  [ -n "$out" ] || warn "jest --showConfig não devolveu testPathIgnorePatterns em $1: valem só as exclusões do gate, não as do jest.config.*"
+  ') || rc=$?
+  if [ -n "$out" ]; then IGNORA_CONFIG_VAL="$out"
+  else warn "jest --showConfig não devolveu testPathIgnorePatterns de $1 (rc $rc): nesta rodada valem só as exclusões do gate e /node_modules/, as outras do jest.config.* não"; fi
   return 0
 }
 rodar_unit() { # $1 = diretório; resto = suítes (vazio = todas)
@@ -346,7 +347,7 @@ rodar_unit() { # $1 = diretório; resto = suítes (vazio = todas)
     nest)
       # Fora do subshell do jest para a leitura valer para os lotes da prova de pré-existência (mesmo diretório).
       ignuras_do_config "$dir"
-      cfg=$(printf '%s' "$IGNORA_CONFIG_VAL" | paste -sd'|' -)
+      cfg="${IGNORA_CONFIG_VAL//$'\n'/|}"
       [ -n "$cfg" ] && IGNURA_UNIT="$IGNURA_UNIT|$cfg"
       (cd "$dir" && FORCE_COLOR=0 NODE_OPTIONS="--max-old-space-size=4096" com_limite "$LIMITE_TESTES_MIN" X jest --testPathIgnorePatterns "$IGNURA_UNIT" --maxWorkers=50% --workerIdleMemoryLimit=1024MB ${1:+--runTestsByPath} "$@") ;;
     vite)
