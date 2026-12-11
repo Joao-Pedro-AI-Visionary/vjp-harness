@@ -40,6 +40,48 @@
         "agent-desktop": "skills/agent-desktop",
         "agent-desktop-windows": "skills/agent-desktop-windows"
       }
+    },
+    {
+      "_nota": "Marketing Skills (coreyhaines31), MIT. Só copy, landing (via CRO) e cadastro; tools/ e scripts/ de integrações com chave de API ficam de fora. Commit de 07/12/2026.",
+      "repo": "https://github.com/coreyhaines31/marketingskills.git",
+      "commit": "b985a4d730746020a35e0cc5b40b41ce09b296d4",
+      "skills": {
+        "copywriting": "skills/copywriting",
+        "copy-editing": "skills/copy-editing",
+        "cro": "skills/cro",
+        "signup": "skills/signup"
+      }
+    },
+    {
+      "_nota": "claude-seo (AgriciDaniel). Só seo-plan: as demais skills chamam scripts Python do plugin (CLAUDE_PLUGIN_ROOT/scripts) e conectores com chave, que não entram numa instalação só de SKILL.md. Commit de 07/12/2026.",
+      "repo": "https://github.com/AgriciDaniel/claude-seo.git",
+      "commit": "b209a0976b2bf5b1363c537c2505a53c2680316f",
+      "skills": {
+        "seo-plan": "skills/seo-plan"
+      }
+    },
+    {
+      "_nota": "wshobson/agents: só skills de frontend web, UI, acessibilidade e design system. Sem agents/*.md (não são skills) e sem as skills mobile (react-native, android, ios). Commit de 07/12/2026.",
+      "repo": "https://github.com/wshobson/agents.git",
+      "commit": "e66c24f24d475dff3d34cc3042038b4003ced44e",
+      "skills": {
+        "nextjs-app-router-patterns": "plugins/frontend-mobile-development/skills/nextjs-app-router-patterns",
+        "react-state-management": "plugins/frontend-mobile-development/skills/react-state-management",
+        "tailwind-design-system": "plugins/frontend-mobile-development/skills/tailwind-design-system",
+        "accessibility-compliance": "plugins/ui-design/skills/accessibility-compliance",
+        "design-system-patterns": "plugins/ui-design/skills/design-system-patterns",
+        "interaction-design": "plugins/ui-design/skills/interaction-design",
+        "wcag-audit-patterns": "plugins/accessibility-compliance/skills/wcag-audit-patterns",
+        "screen-reader-testing": "plugins/accessibility-compliance/skills/screen-reader-testing"
+      }
+    },
+    {
+      "_nota": "claude-code-templates (davila7): só a skill de front. As demais de web-development têm scripts/ executáveis ou não são de front. Commit de 07/12/2026.",
+      "repo": "https://github.com/davila7/claude-code-templates.git",
+      "commit": "b0fc9e2358eda206570a01f4e016e0ead277233e",
+      "skills": {
+        "progressive-web-app": "cli-tool/components/skills/web-development/progressive-web-app"
+      }
     }
   ]
 }
