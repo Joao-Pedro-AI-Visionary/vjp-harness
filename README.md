@@ -1,7 +1,7 @@
 # V-JP Harness
 
 > **Autor:** João Pedro (V-JP) · [github.com/Joao-Pedro-AI-Visionary](https://github.com/Joao-Pedro-AI-Visionary)
-> **Versão:** 2.5.1 (fonte: [`VERSION`](./VERSION); histórico em [`CHANGELOG.md`](./CHANGELOG.md)) · Licença MIT · *método de engenharia de software orientado a IA*
+> **Versão:** 2.5.2 (fonte: [`VERSION`](./VERSION); histórico em [`CHANGELOG.md`](./CHANGELOG.md)) · Licença MIT · *método de engenharia de software orientado a IA*
 
 Ecossistema de engenharia de software orientado a IA — empacotado para instalação **determinística** em qualquer projeto.
 
@@ -105,7 +105,7 @@ powershell -ExecutionPolicy Bypass -File machine\windows\aplicar-enxuto.ps1
 
 Detalhe: [`machine/MACHINE.md`](./machine/MACHINE.md), [`machine/windows/ORDEM-EXECUCAO.md`](./machine/windows/ORDEM-EXECUCAO.md), [`machine/mcp/README.md`](./machine/mcp/README.md). WSL: só [`machine/windows/NOTA-WSL.md`](./machine/windows/NOTA-WSL.md). Docker Desktop é opcional (WSL2 ou Hyper-V).
 
-Garantias: o instalador não cria pasta de CLI que você não usa e não sobrescreve servidor MCP que já existe. JSONC com comentário não é reescrito, vira aviso. Também não grava chave nenhuma: MCP que exige conta (Brave, Notion…) você adiciona na sua CLI **no perfil da tarefa**, não no global. A lista `mcp-global.json` está vazia desde a v2.5.0; os pins dos perfis estão em `machine/mcp/`.
+Garantias: o `instalar-enxuto.ps1` **mescla** `~/.claude/settings.json` (não apaga plugins, hooks de terceiro, `autoMode` nem attribution do usuário; só zera Co-Authored-By). Não cria pasta de CLI que você não usa e não sobrescreve servidor MCP que já existe. JSONC com comentário não é reescrito, vira aviso. Também não grava chave nenhuma: MCP que exige conta (Brave, Notion…) você adiciona na sua CLI **no perfil da tarefa**, não no global. A lista `mcp-global.json` está vazia desde a v2.5.0; os pins dos perfis estão em `machine/mcp/`.
 
 Custo de contexto: o `HARNESS.md` global é o **núcleo curto** (precedência, verificação, R1/R2, compact). O resto mora em `.claude/rules/` com `paths:` (memory.md). O bundle completo segue em `AGENTS.md` para Codex (< 32 KiB). Skills e agentes custam só a descrição até serem usados.
 

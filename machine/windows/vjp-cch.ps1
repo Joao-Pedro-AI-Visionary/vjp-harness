@@ -1,4 +1,4 @@
-# vjp-cch.ps1 — Claude atras de UM Headroom compartilhado (porta 8790).
+﻿# vjp-cch.ps1 - Claude atras de UM Headroom compartilhado (porta 8790).
 # Nao sobe um proxy por sessao.
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path

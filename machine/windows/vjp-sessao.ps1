@@ -1,9 +1,9 @@
-# vjp-sessao.ps1 — teto de sessões pesadas no Windows nativo (Claude Code + Codex).
+﻿# vjp-sessao.ps1 - teto de sessoes pesadas no Windows nativo (Claude Code + Codex).
 # Uso:
 #   .\vjp-sessao.ps1 status
-#   .\vjp-sessao.ps1 check     # exit 1 se já no teto
+#   .\vjp-sessao.ps1 check     # exit 1 se ja no teto
 #   .\vjp-sessao.ps1 acquire
-# Override: $env:VJP_MAX_SESSOES (padrão 2)
+# Override: $env:VJP_MAX_SESSOES (padrao 2)
 param(
   [Parameter(Position = 0)]
   [ValidateSet('status', 'check', 'acquire')]
@@ -46,7 +46,7 @@ switch ($Cmd) {
       Write-Error "teto de $Max sessoes pesadas atingido ($n). Feche uma (claude/codex). Limpeza: .\vjp-orfaos.ps1 list"
       exit 1
     }
-    Write-Host "ok: $n / $Max — cabe mais uma sessao"
+    Write-Host "ok: $n / $Max - cabe mais uma sessao"
   }
   'acquire' {
     if ($n -ge $Max) {

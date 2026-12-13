@@ -1,5 +1,5 @@
-# vjp-orfaos.ps1 — lista (e com -Kill encerra) node/bun/chrome/MCP órfãos no Windows.
-# Não mata claude.exe/codex.exe de sessão ativa.
+﻿# vjp-orfaos.ps1 - lista (e com -Kill encerra) node/bun/chrome/MCP orfaos no Windows.
+# Nao mata claude.exe/codex.exe de sessao ativa.
 # Uso:
 #   .\vjp-orfaos.ps1
 #   .\vjp-orfaos.ps1 -Kill

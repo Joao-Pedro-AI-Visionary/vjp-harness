@@ -1,10 +1,11 @@
-# instalar-enxuto.ps1 — instala o vjp-harness em %UserProfile%\.harness (Windows nativo, idempotente).
+﻿# instalar-enxuto.ps1 - instala o vjp-harness em %UserProfile%\.harness (Windows nativo, idempotente).
 # Faz backup de copias antigas (~/.local/share/vjp-harness, %UserProfile%\.harness anterior).
-# Desliga daemons opt-in no settings do Claude (MCP global, proxy :3099).
+# Merge de ~/.claude/settings.json, ~/.claude/CLAUDE.md e ~/.codex/hooks.json (nao sobrescreve).
 # Uso (a partir do clone):
 #   powershell -ExecutionPolicy Bypass -File machine\windows\instalar-enxuto.ps1
 param(
-  [string]$RepoRoot = ''
+  [string]$RepoRoot = '',
+  [string]$HomeDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,16 +14,17 @@ if (-not $RepoRoot) {
   $RepoRoot = Split-Path -Parent (Split-Path -Parent $here)
 }
 $RepoRoot = (Resolve-Path $RepoRoot).Path
-$dest = Join-Path $env:USERPROFILE '.harness'
+if (-not $HomeDir) { $HomeDir = $env:USERPROFILE }
+$dest = Join-Path $HomeDir '.harness'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$backupRoot = Join-Path $env:USERPROFILE ".harness-backup-$stamp"
+$backupRoot = Join-Path $HomeDir ".harness-backup-$stamp"
 
 function Backup-IfExists {
   param([string]$Path, [string]$Name)
   if (Test-Path $Path) {
     New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
     $target = Join-Path $backupRoot $Name
-    Write-Host "backup $Path → $target"
+    Write-Host "backup $Path -> $target"
     Copy-Item -Path $Path -Destination $target -Recurse -Force
   }
 }
@@ -54,7 +56,7 @@ if (-not $xv -or -not (Test-VersionAtLeast $xv $codexMin)) {
   Write-Warning "Codex CLI minimo $codexMin. Atual: $xv"
 }
 
-Write-Host "=== V-JP Harness — instalar fonte unica em $dest ==="
+Write-Host "=== V-JP Harness - instalar fonte unica em $dest ==="
 Write-Host "fonte: $RepoRoot"
 
 if (-not (Test-Path (Join-Path $RepoRoot 'VERSION'))) {
@@ -63,7 +65,7 @@ if (-not (Test-Path (Join-Path $RepoRoot 'VERSION'))) {
 }
 
 # Copias antigas (WSL legado + install anterior).
-Backup-IfExists -Path (Join-Path $env:USERPROFILE '.local\share\vjp-harness') -Name 'local-share-vjp-harness'
+Backup-IfExists -Path (Join-Path $HomeDir '.local\share\vjp-harness') -Name 'local-share-vjp-harness'
 if (Test-Path $dest) {
   Backup-IfExists -Path $dest -Name 'dot-harness'
 }
@@ -76,43 +78,30 @@ Get-ChildItem -Force $RepoRoot | Where-Object { $exclude -notcontains $_.Name } 
 }
 Write-Host "instalado em $dest"
 
-# Settings Claude: sem MCP global, sem proxy :3099.
-$claudeDir = Join-Path $env:USERPROFILE '.claude'
-New-Item -ItemType Directory -Force -Path $claudeDir | Out-Null
-$settings = Join-Path $claudeDir 'settings.json'
-$template = Join-Path $dest 'machine\export\settings.template.json'
-if (Test-Path $settings) {
-  Copy-Item $settings "$settings.bak-$stamp"
+$node = (Get-Command node -ErrorAction SilentlyContinue)
+$nodePath = if ($node) { $node.Source } else { 'node' }
+$merge = Join-Path $dest 'machine\windows\merge-enxuto.mjs'
+if (-not (Test-Path $merge)) {
+  Write-Error "merge-enxuto.mjs ausente em $merge"
+  exit 2
 }
-if (Test-Path $template) {
-  $node = (Get-Command node -ErrorAction SilentlyContinue)
-  $nodePath = if ($node) { $node.Source } else { 'node' }
-  $raw = Get-Content $template -Raw -Encoding UTF8
-  $raw = $raw -replace '/home/usuario', ($env:USERPROFILE -replace '\\', '/')
-  $json = $raw | ConvertFrom-Json
-  if ($json.PSObject.Properties.Name -contains 'mcpServers') {
-    $json.PSObject.Properties.Remove('mcpServers')
-  }
-  if ($json.PSObject.Properties.Name -contains 'env') {
-    $json.PSObject.Properties.Remove('env')
-  }
-  if ($json.statusLine -and $json.statusLine.command) {
-    $sl = Join-Path $claudeDir 'statusline-context.js'
-    $json.statusLine.command = "$nodePath $sl"
-  }
-  ($json | ConvertTo-Json -Depth 20) | Set-Content $settings -Encoding UTF8
-  Write-Host "settings.json sem MCP global e sem proxy :3099"
-}
+& $nodePath $merge --home $HomeDir --dest $dest --stamp $stamp --node $nodePath
+if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+Write-Host "merge: settings.json, CLAUDE.md e hooks.json (backup .bak-$stamp)"
 
-# Copia HEADROOM / CLAUDE pointers
-foreach ($f in @('HEADROOM.md', 'CLAUDE.md')) {
-  $src = Join-Path $dest "machine\export\$f"
-  if (Test-Path $src) { Copy-Item $src (Join-Path $claudeDir $f) -Force }
+# HEADROOM.md e copia do export (backup se ja existir).
+$claudeDir = Join-Path $HomeDir '.claude'
+New-Item -ItemType Directory -Force -Path $claudeDir | Out-Null
+$hrSrc = Join-Path $dest 'machine\export\HEADROOM.md'
+$hrDst = Join-Path $claudeDir 'HEADROOM.md'
+if ((Test-Path $hrSrc) -and (Test-Path $hrDst)) {
+  Copy-Item $hrDst "$hrDst.bak-$stamp"
 }
+if (Test-Path $hrSrc) { Copy-Item $hrSrc $hrDst -Force }
 
 Write-Host ''
 Write-Host 'Daemons opt-in (off): CLIProxyAPI :8317, proxy :3099, Hermes, gstack browse, Regente, Headroom serve.'
-$codexHome = Join-Path $env:USERPROFILE '.codex'
+$codexHome = Join-Path $HomeDir '.codex'
 New-Item -ItemType Directory -Force -Path $codexHome | Out-Null
 foreach ($perfil in @('leve.config.toml', 'pesado.config.toml')) {
   $src = Join-Path $dest "machine\codex\$perfil"

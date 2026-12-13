@@ -56,7 +56,7 @@ function ensureNl(s) {
 export function renderCodexManagedConfig() {
   return [
     CODEX_CONFIG_START,
-    '# vjp-harness 2.5.1 — limites modo enxuto (config-reference).',
+    '# vjp-harness 2.5.2 — limites modo enxuto (config-reference).',
     '# NÃO grava chave de worktree (ausente da config-reference).',
     '# calibrar — a doc define as chaves; estes números não vieram de uma fonte oficial',
     'tool_output_token_limit = 25000',

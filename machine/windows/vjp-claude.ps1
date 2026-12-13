@@ -1,4 +1,4 @@
-# vjp-claude.ps1 — Claude Code no Windows com MCP só do perfil (nada global).
+﻿# vjp-claude.ps1 - Claude Code no Windows com MCP so do perfil (nada global).
 # Uso: .\vjp-claude.ps1 -Perfil nenhum
 # Perfis: nenhum | front-qa | front-qa-chrome | db | explorar | docs
 param(

@@ -1,0 +1,5 @@
+# PowerShell 5.1 le .ps1 sem BOM como ANSI. Os .ps1 deste repo sao ASCII
+# (seguro sem BOM) ou UTF-8 com BOM. Nao use working-tree-encoding=UTF-8-BOM:
+# o Git do runner falha ao converter BOM->UTF-8 no index. A checagem
+# machine/windows/check-ps1-encoding.mjs barra nao-ASCII sem BOM.
+*.ps1 text eol=crlf

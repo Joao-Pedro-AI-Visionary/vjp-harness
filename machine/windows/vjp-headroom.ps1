@@ -1,4 +1,4 @@
-# vjp-headroom.ps1 — proxy Headroom UNICO (opt-in). Off por padrao.
+﻿# vjp-headroom.ps1 - proxy Headroom UNICO (opt-in). Off por padrao.
 # Uso: .\vjp-headroom.ps1 start|stop|status
 param(
   [Parameter(Position = 0)]
