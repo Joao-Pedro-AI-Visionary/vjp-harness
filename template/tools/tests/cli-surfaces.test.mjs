@@ -6,34 +6,41 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  versionAtLeast, mergeCodexConfig, renderAgyCliRule, renderCodexWorktreeMap, CLAUDE_MIN_VERSION,
+  versionAtLeast, mergeCodexConfig, renderAgyCliRule, renderCodexWorktreeMap, CLAUDE_MIN_VERSION, CODEX_MIN_VERSION,
 } from '../cli-surfaces.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const SESSION = path.join(ROOT, 'machine/hooks/cli-session-start.mjs');
 const INSTALL = path.join(ROOT, 'machine/hooks/install-claude-plugins.sh');
 
-test('versão do Claude Code: 2.1.296 entra, 2.1.295 fica de fora', () => {
-  assert.equal(versionAtLeast('2.1.296', CLAUDE_MIN_VERSION), true);
-  assert.equal(versionAtLeast('2.1.300', CLAUDE_MIN_VERSION), true);
+test('versão do Claude Code: 2.1.346 entra, 2.1.345 fica de fora; Codex 0.177.4', () => {
+  assert.equal(versionAtLeast('2.1.346', CLAUDE_MIN_VERSION), true);
+  assert.equal(versionAtLeast('2.1.345', CLAUDE_MIN_VERSION), false);
   assert.equal(versionAtLeast('2.2.0', CLAUDE_MIN_VERSION), true);
-  assert.equal(versionAtLeast('2.1.295', CLAUDE_MIN_VERSION), false);
   assert.equal(versionAtLeast('1.9.9', CLAUDE_MIN_VERSION), false);
+  assert.equal(CLAUDE_MIN_VERSION, '2.1.346');
 });
 
-test('config.toml do Codex não ganha chave ausente da referência e perde o bloco antigo', () => {
-  assert.equal(mergeCodexConfig(''), '');
-  assert.equal(mergeCodexConfig(null), '');
+test('config.toml do Codex ganha limites gerenciados e perde worktrees', () => {
+  assert.equal(CODEX_MIN_VERSION, '0.177.4');
+  const empty = mergeCodexConfig('');
+  assert.match(empty, /max_concurrent_threads_per_session = 2/);
+  assert.match(empty, /sandbox = "elevated"/);
+  assert.match(empty, /calibrar/);
+  assert.match(empty, /mcp_lazy_stdio_startup = true/);
   const legacy = '# vjp-harness:codex:start\n[features]\nworktrees = true\n# vjp-harness:codex:end\n';
-  assert.equal(mergeCodexConfig(legacy), '');
+  const next = mergeCodexConfig(legacy);
+  assert.doesNotMatch(next, /worktrees\s*=/);
+  assert.match(next, /max_concurrent_threads_per_session = 2/);
   const user = 'model = "gpt-5.4"\n\n# vjp-harness:codex:start\n[features]\nworktrees = true\n# vjp-harness:codex:end\n';
   const cleaned = mergeCodexConfig(user);
   assert.match(cleaned, /model = "gpt-5.4"/);
-  assert.doesNotMatch(cleaned, /worktrees/);
+  assert.doesNotMatch(cleaned, /worktrees\s*=/);
   assert.doesNotMatch(cleaned, /daemon_auto_start/);
   assert.equal(mergeCodexConfig(cleaned), cleaned);
   const opted = '# meu\n[features]\nworktrees = false\n';
-  assert.equal(mergeCodexConfig(opted), opted);
+  assert.match(mergeCodexConfig(opted), /worktrees = false/);
+  assert.match(mergeCodexConfig(opted), /max_concurrent_threads_per_session = 2/);
 });
 
 test('regra AGY cita agy e não fixa Gemini 4 Argon como default', () => {

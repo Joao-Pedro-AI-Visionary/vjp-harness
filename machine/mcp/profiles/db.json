@@ -1,0 +1,12 @@
+{
+  "_comment": "db: Postgres MCP Pro pinado. DATABASE_URI no ambiente (nunca commitar). 1 DB MCP por vez.",
+  "mcpServers": {
+    "postgres": {
+      "command": "uvx",
+      "args": ["postgres-mcp==0.3.0", "--access-mode=restricted"],
+      "env": {
+        "DATABASE_URI": "${DATABASE_URI}"
+      }
+    }
+  }
+}

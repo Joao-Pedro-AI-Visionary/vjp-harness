@@ -1,0 +1,4 @@
+{
+  "_comment": "Perfil vazio: nenhum MCP. Cada sessão do Claude Code spawna processos MCP — global multiplica RAM (não tokens: tool search adia definições). Use --strict-mcp-config.",
+  "mcpServers": {}
+}

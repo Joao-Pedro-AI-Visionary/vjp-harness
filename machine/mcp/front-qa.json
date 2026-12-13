@@ -1,0 +1,9 @@
+{
+  "_comment": "front-qa: Playwright MCP (não use junto com chrome-devtools). Pin @playwright/mcp@0.0.75. Prefira o binário do projeto se existir.",
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@0.0.75"]
+    }
+  }
+}

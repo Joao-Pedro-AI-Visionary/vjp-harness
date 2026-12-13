@@ -27,8 +27,11 @@ test('core/11 é always-on e o bundle traz a sentinela de colaboração sem esto
   assert.equal(b.split(SENT).length - 1, 1, 'regra aparece uma vez só (sem duplicar)');
 });
 
-test('espelhos versionados (machine/export AGENTS.md e HARNESS.md) trazem a regra', onlyRepo, () => {
-  for (const f of ['AGENTS.md', 'HARNESS.md']) has(fs.readFileSync(path.join(REPO, 'machine/export', f), 'utf8'), f);
+test('espelhos versionados: AGENTS.md e regra em claude-rules (HARNESS é núcleo)', onlyRepo, () => {
+  has(fs.readFileSync(path.join(REPO, 'machine/export', 'AGENTS.md'), 'utf8'), 'AGENTS.md');
+  const rulesDir = path.join(REPO, 'machine/export/claude-rules');
+  const blob = fs.readdirSync(rulesDir).map((n) => fs.readFileSync(path.join(rulesDir, n), 'utf8')).join('\n');
+  has(blob, 'claude-rules');
 });
 
 test('projeto: AGENTS.md (Codex/AGY/Cursor) e CLAUDE.md (@import de core/11) carregam a regra', onlyRepo, () => {
@@ -40,10 +43,13 @@ test('projeto: AGENTS.md (Codex/AGY/Cursor) e CLAUDE.md (@import de core/11) car
   has(fs.readFileSync(path.join(d, '.harness/core/11-comportamento-e-tom.md'), 'utf8'), 'CLAUDE.md→core/11');
 });
 
-test('global: ~/.codex/AGENTS.md, ~/.gemini/GEMINI.md (AGY) e ~/.claude/HARNESS.md carregam a regra', onlyRepo, () => {
+test('global: ~/.codex/AGENTS.md, ~/.gemini/GEMINI.md e ~/.claude/rules carregam a regra', onlyRepo, () => {
   const home = tmp('home');
   applyOps(planGlobal(core, REPO, home));
-  for (const f of ['.codex/AGENTS.md', '.gemini/GEMINI.md', '.claude/HARNESS.md']) has(fs.readFileSync(path.join(home, f), 'utf8'), f);
+  has(fs.readFileSync(path.join(home, '.codex/AGENTS.md'), 'utf8'), 'AGENTS.md');
+  has(fs.readFileSync(path.join(home, '.gemini/GEMINI.md'), 'utf8'), 'GEMINI.md');
+  const blob = fs.readdirSync(path.join(home, '.claude/rules')).map((n) => fs.readFileSync(path.join(home, '.claude/rules', n), 'utf8')).join('\n');
+  has(blob, '.claude/rules');
 });
 
 test('nuance preservada: discordar com fundamento, sem inventar problema, e respeitar trade-off legítimo', () => {

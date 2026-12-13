@@ -1,0 +1,9 @@
+{
+  "_comment": "explorar: grafo de código (codebase-memory). Prefira a porta CLI node .harness/tools/cbm.js — este MCP só se precisar das tools no Claude.",
+  "mcpServers": {
+    "codebase-memory": {
+      "command": "npx",
+      "args": ["-y", "codebase-memory-mcp@0.10.8"]
+    }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "_comment": "Perfil vazio: nenhum MCP. Cada sessão do Claude Code spawna processos MCP — global multiplica RAM. Use: claude --strict-mcp-config --mcp-config machine/mcp/nenhum.json",
+  "mcpServers": {}
+}

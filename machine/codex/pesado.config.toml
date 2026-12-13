@@ -1,0 +1,14 @@
+# Perfil $CODEX_HOME/pesado.config.toml — teto 2 threads; MCP ainda desligado até overlay.
+
+# calibrar
+tool_output_token_limit = 25000
+model_auto_compact_token_limit = 100000
+
+[agents]
+max_concurrent_threads_per_session = 2
+
+[windows]
+sandbox = "elevated"
+
+[features]
+mcp_lazy_stdio_startup = true

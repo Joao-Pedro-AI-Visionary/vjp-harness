@@ -1,0 +1,9 @@
+{
+  "_comment": "planner: memória de projeto (.gbrain via filesystem + codebase-memory). Sem browser/DB. GBrain MCP de pacote não está pinado no registry — consulta .gbrain/ no disco.",
+  "mcpServers": {
+    "codebase-memory": {
+      "command": "npx",
+      "args": ["-y", "codebase-memory-mcp@0.10.8"]
+    }
+  }
+}

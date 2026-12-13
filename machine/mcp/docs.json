@@ -1,0 +1,9 @@
+{
+  "_comment": "docs: Context7 pinado. Só nesta sessão — não no settings global.",
+  "mcpServers": {
+    "context7": {
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp@3.2.0"]
+    }
+  }
+}

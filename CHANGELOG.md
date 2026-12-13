@@ -1,6 +1,41 @@
 # Changelog
 
-Formato: versão · data · o que mudou. Histórico anterior à v2: `README.md` (Novidades), `machine/MACHINE.md` §6 e o `git log`.
+Formato: versão · data · o que mudou. Histórico anterior à v2: `README.md` (Novidades), `machine/MACHINE.md` e o `git log`.
+
+## 2.5.1 — 2026-12-13 — Adotar já (rodada X) no modo enxuto
+
+Itens 1–8 da pesquisa rodada-X, conferidos nas docs oficiais (changelog Claude 2.1.346, Codex 0.177.4, config-reference, memory.md, prompt-caching.md, costs.md, setup.md). Metodologia intacta (só mover regras).
+
+### Novo / mudou
+1. Mínimos: Claude Code **>= 2.1.346**, Codex CLI **>= 0.177.4**. Doctor e `instalar-enxuto.ps1` avisam se estiver abaixo.
+2. MCP em `machine/mcp/profiles/` (inclui planner/reviewer). Global vazio. `vjp-claude.mjs --strict-mcp-config`. Codex: `enabled = false` nos pesados; `features.mcp_lazy_stdio_startup = true`. Economia de **RAM/processos**, não tokens.
+3. Hooks em Node (`harness-guard.mjs`, `stop-typecheck.mjs`, `post-lint.mjs`, `install-hooks.mjs`, `cleanup-stale-mcps.mjs`). Sem jq; normaliza `\` → `/`; PreToolUse não reescreve barras invertidas.
+4. `config.toml` gerenciado: `agents.max_concurrent_threads_per_session = 2`, `windows.sandbox = "elevated"`. `tool_output_token_limit` e `model_auto_compact_token_limit` **calibrar**. Perfis `$CODEX_HOME/leve.config.toml` e `pesado.config.toml`. Teste: AGENTS.md < 32768. Doctor avisa `service_tier`.
+5. `permissions.deny` no settings (`.env*`, `.git/**`, `*.pem`, `id_*`, Bash destrutivo). `disableBypassPermissionsMode: true`. Sem sandbox de Bash no Windows nativo.
+6. Cache: **recomendação** de um modelo por sessão (nunca bloqueio). Skill `troca-modelo` + `vjp-troca-modelo.mjs` grava `.bsd/handoff.md` e manda sessão nova (Claude↔Codex ou modelo mais barato).
+7. `HARNESS.md` núcleo ≤200 linhas; resto em `.claude/rules/` com `paths:` (nada apagado).
+8. Bloco `# Compact instructions`; `/clear`, "Summarize from here", heap 2,5 GB → `claude --continue`.
+
+### Não adotado (veredito Testar)
+Itens 9–15 da rodada X (`/goal`, worktree por subagent, haiku em researcher, Headroom A/B, Context Mode, Code Mode).
+
+## 2.5.0 — 2026-12-13 — modo enxuto (Windows nativo)
+
+A máquina do João (Ryzen 7 5700G, RTX 3060, 32 GB) desligava com muitos agentes. O método (planner → nfr → contrato → researcher → executor TDD → reviewer) **permanece**. Corta-se desperdício de RAM/GPU. Alvo: **Windows nativo** (WSL desinstalado).
+
+### Novo
+- Teto de **2 sessões pesadas** (Claude Code + Codex), 1 dev server, 1 browser, 1 DB. Guard: `machine/windows/vjp-sessao.ps1`. Órfãos: `vjp-orfaos.ps1` (`Get-Process` / CIM).
+- MCP **só por perfil** (`machine/mcp/`): front-qa (Playwright **ou** chrome-devtools), db, explorar, docs. Claude: `--strict-mcp-config`. Codex: overlay `CODEX_HOME` (`vjp-codex.ps1`). `mcp-global.json` e o plugin ficam **sem** servidores.
+- Daemons **opt-in** (`machine/DAEMONS.md`): CLIProxyAPI `:8317`, proxy `:3099` (saiu do settings), Hermes, gstack browse, Regente, Headroom. Headroom = **um** proxy compartilhado (`vjp-headroom.ps1` / `vjp-cch.ps1`), não wrap por sessão.
+- Ollama: `OLLAMA_KEEP_ALIVE=0`, `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1` via variáveis de **usuário Windows** (`aplicar-enxuto.ps1`).
+- Instalador idempotente `instalar-enxuto.ps1` → `%UserProfile%\.harness`, com backup das cópias antigas.
+- Ordem código vs GPU: `machine/windows/ORDEM-EXECUCAO.md`. Docker opcional (Desktop precisa WSL2 ou Hyper-V); `docker run` com `--memory`/`--cpus`.
+- Cache de prompt documentado (prefixo estável no topo).
+- `archive/agenthermes/` (MEMORY, USER, skills úteis). Skills duplicadas plugin = geradas de `machine/export/skills/`.
+
+### Removido / desligado
+- MCP global no settings e no plugin. Bloco `env` `:3099` no `settings.template.json`.
+- `.wslconfig` e scripts de instalação WSL (nota em `windows/NOTA-WSL.md`).
 
 ## 2.4.0 — 2026-10-23 — tudo o que roda na máquina do autor, noutra máquina
 

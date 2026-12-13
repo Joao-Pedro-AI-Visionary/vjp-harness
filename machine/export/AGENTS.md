@@ -1,5 +1,5 @@
 <!-- GERADO por sync-rules.js a partir de core/ (always-on) — não edite aqui: edite core/ e rode sync-rules. -->
-# V-JP Harness — Regras Globais (geradas de core/) — v2.4.0
+# V-JP Harness — Regras Globais (geradas de core/) — v2.5.1
 
 # V-JP Harness v2 — precedência e fonte única
 
@@ -100,14 +100,17 @@ Questiona **o que** se constrói e **por quê**. A revisão de código questiona
 - **TDD (Superpowers):** `RED → GREEN → REFACTOR` em feature, bugfix e refactor, com teste falhando antes do código de produção, salvo autorização. A classe `config` do Dial não exige teste.
 - **Contrato-primeiro:** antes de back ou front, defina entrada, estado esperado e saída/persistência (endpoint, DTO, status). Back e front consomem o mesmo contrato.
 - **Spec-driven:** feature de verdade nasce de `specs/<feature>/spec.md` + `tasks.md`, executada pelas CLIs (Claude Code, Codex, AGY, Cursor) com os subagentes da fase.
-- **Headroom:** compressão de contexto (`cch` = `headroom wrap claude`), desde que preserve requisitos, contratos e evidência. Saída completa vai para arquivo quando for preciso auditar.
+- **Headroom:** um proxy compartilhado opt-in (`vjp-cch.ps1`, :8790). Sem wrap por sessão.
+- **Cache de prompt:** regras/skills no **topo**; pedido, diff e logs no **fim**. Prefira um modelo por sessão. Trocar no meio (`/model`) **é permitido** (cota/429) mas re-cacheia o histórico — use a skill `troca-modelo` (`.bsd/handoff.md` + sessão nova). MCP por perfil economiza **RAM e processos**, não tokens (tool search adia definições).
+- **Compactação:** `/clear` entre tarefas sem relação; no rewind, "Summarize from here" quando o início ainda importa. Heap ~2,5 GB: `claude --continue` em processo novo.
+- **Daemons** (CLIProxyAPI, :3099, Hermes, gstack browse, Regente): opt-in, off. Ver `machine/DAEMONS.md`.
 - **GBrain:** consulte `.gbrain/` antes de propor design. Decisão relevante vira ADR em `.gbrain/decisions.md`.
 
 ## Engenharia e organização
 - Antes de declarar conclusão, rode testes, lint, typecheck e build conforme o projeto. Proibido forçar verde (`skip`, `only`, `@ts-ignore`, `eslint-disable`, remover teste) sem autorização.
 - Comando destrutivo (`rm -rf`, `reset --hard`, force push, drop database) exige **confirmação explícita**. Mudanças pequenas, com commits claros e caminhos alterados à vista.
 - Uma pasta-raiz por projeto, nada solto em `~/Downloads` ou `/tmp`. Melhoria de harness vai para `vjp-harness`; não crie arquivo num projeto do João sem perguntar.
-- **O harness é a primeira fonte de verdade:** reutilize ferramenta, script ou template existente antes de criar. Para instalar num projeto (só quando o João pedir): `bash ~/.local/share/vjp-harness/install.sh --target <dir> --name <nome>`.
+- **Fonte de verdade:** `%UserProfile%\.harness` (`instalar-enxuto.ps1`). Projeto só se o João pedir.
 - **Grafo de código:** `node .harness/tools/cbm.js impact` antes de abrir vizinho às cegas. Até 3 chamadas por portão, sem `semantic_query`. Sem binário, siga sem o grafo. MCP só local.
 
 ## Frontend: UI/UX Pro Max obrigatória
@@ -118,7 +121,7 @@ Vale para React, Next.js, Vite, Tailwind, shadcn/ui, design system, componentes,
 
 # Execução unificada — uma regra por tema (R1–R9)
 
-**R1 Paralelismo.** O padrão é **1 executor + 1 revisor independente**. Paralelize só com frentes independentes e contrato definido antes; nunca em tarefa pequena. Agentes = o menor entre frentes independentes, teto de hardware e orçamento de tokens. **Teto de hardware padrão: 2 subagentes simultâneos** (3 se só lerem; máquina de 8 GB, sessão ociosa 400–600 MB). Teto sobe só com medição da Fase 0. Um servidor de dev por vez. Recurso compartilhado (browser CDP, banco, arquivo) força sequência. Fan-in só após os portões de cada frente.
+**R1 Paralelismo.** Padrão: **1 executor + 1 revisor**. Paralelize só com frentes independentes e contrato. **Teto Windows (~32 GB):** **2 sessões pesadas** (Claude+Codex), 1 dev server, 1 browser, 1 DB. Guard `vjp-sessao.ps1`; órfãos `vjp-orfaos.ps1`. Subagentes: 2 (3 se só lerem). Teto sobe só com Fase 0. Recurso compartilhado força sequência. Fan-in após os portões.
 
 **R2 Worktree.** O Maestro (`bsd.js`, headless) sempre isola o EXECUTOR em worktree. Na camada interativa, worktree só para **escrita concorrente** (≥2 frentes no mesmo repo), uma branch por frente, arquivos delimitados. Frente única: branch local. Revisão roda sobre `git diff`, não em worktree nova. Worktree só sai com commits preservados e nada pendente.
 
@@ -132,15 +135,15 @@ Vale para React, Next.js, Vite, Tailwind, shadcn/ui, design system, componentes,
 
 Dial decide quais rodam (`40`). `gates.js` consolida a definição de pronto do pipeline: `spec-presente`, `adr-presente`, `saida-aberta` e `determinismo` bloqueiam; `prova-viva` avisa, e quem barra o push é o `pre-push`.
 
-**R5 Browser e desktop.** E2E que vale como sinal roda pelo runner (`playwright test`). O **Playwright MCP** é pinado e **local do projeto** (`config/mcp.json`), nunca global. O **chrome-devtools MCP** (CDP) é a inspeção visual global. App nativo (**agent-desktop**, CLI) não é sinal; mire só o app da tarefa, sem versionar snapshot. Automação própria (GPT/Gemini) só se autorizada. Nunca automatize login nem contorne OAuth, limite ou pagamento, nem grave token ou cookie em artefato.
+**R5 Browser e desktop.** E2E válido: `playwright test`. **Sem MCP global.** Perfis `machine/mcp/profiles/` (Playwright **ou** CDP; db; explorar; docs; planner/reviewer). Claude: `--strict-mcp-config` (`vjp-claude.mjs`). Codex: overlay `CODEX_HOME` (`vjp-codex.ps1`). Windows nativo: Claude **não** tem sandbox de Bash — `permissions.deny` no settings; nunca bypass. Codex: `windows.sandbox = "elevated"`. Não automatize login/OAuth nem grave token.
 
 **R6 Versões.** Proibido `@latest` em config, MCP e instalação: tudo pinado e verificável (`registry.json`, `--doctor`). Pesquisar a versão mais nova (Fase 3) é recomendado; o escolhido entra **pinado**.
 
-**R7 Arquivos de regra.** Gerados de `core/` por `sync-rules.js`: `AGENTS.md` (Codex, AGY, Cursor), `~/.codex/AGENTS.md`, `CLAUDE.md` (`@imports`), `~/.claude/HARNESS.md`, `~/.gemini/GEMINI.md`, `.agents/rules/`, `.cursor/rules/` e skills. Ninguém espelha à mão; `--check` acusa drift.
+**R7 Arquivos de regra.** Gerados de `core/` por `sync-rules.js`: `AGENTS.md` (Codex, AGY, Cursor — bundle), `HARNESS.md` (núcleo curto ≤200 linhas), `.claude/rules/` com `paths:` (resto moved, nada apagado), `CLAUDE.md` (`@imports`), `~/.gemini/GEMINI.md`, `.agents/rules/`, `.cursor/rules/` e skills. Ninguém espelha à mão; `--check` acusa drift.
 
 **R8 Git e remoto.** Push, branch remota, PR, merge, issue e comentário **só com autorização explícita**. Antes de push, rode `/prepush` (fetch+rebase, segredos, suíte) e revalide após integrar o remoto; nenhum check pendente. Sem force push, `reset --hard` nem limpeza de branch compartilhada sem autorização. Commits rastreáveis: `[jp] feat|fix|refactor|docs|test: …`.
 
-**R9 Limpeza.** Encerre só o que **esta** execução iniciou: processos Node/Python, containers temporários, portas, browsers automatizados (sem tocar em sessão pessoal), workers e modelos locais ociosos. **Nunca** apague banco, volume, `.env`, migração ou dado persistente para liberar memória. Registre o encerrado e o ativo.
+**R9 Limpeza.** Encerre o que **esta** execução iniciou. Órfãos: `vjp-orfaos.ps1`. Nunca apague banco, volume, `.env` ou migração. Docker é opcional (Desktop: WSL2 ou Hyper-V).
 
 **R10 Arquivo grande.** Código até **1500 linhas**; acima, divida antes de crescer. Arquivo com mais de 1500 linhas ou 100 KB não se lê inteiro: `rg -n` e leia só o intervalo. Saída montada se edita na fonte. `arquivo-grande.js` barra o que passar (detalhe em `tools/arquivo-grande.md`).
 
@@ -158,7 +161,7 @@ Dial decide quais rodam (`40`). `gates.js` consolida a definição de pronto do 
 O Dial também dosa o protocolo de projeto novo; a tabela Fase × nível fica na skill `projeto-novo`. Projeto sem `.harness/`: mudança de risco real (auth, dinheiro, dado de cliente, contrato de API) roda `test-gate` e `pr-review`. Rigor é decisão do Dial, não de regra fixa nem do humor do agente.
 
 ## Checklist — início de sessão/tarefa
-- [ ] Li as regras carregadas (este arquivo) e, no projeto, `.harness/AGENT_RULES.md` + `.gbrain/` relevantes.
+- [ ] Li as regras, `.harness/AGENT_RULES.md` e `.gbrain/` relevantes. Windows: `vjp-sessao.ps1 check` (teto 2).
 - [ ] Rodei `git status` e conheço a branch e as alterações pendentes. Nada de remoto sem autorização (R8).
 - [ ] Classifiquei a mudança no Dial e sei quais portões rodam.
 - [ ] Separei detectado, informado e desconhecido. Pergunto só o que muda arquitetura; o resto vira premissa explícita.
@@ -168,7 +171,7 @@ O Dial também dosa o protocolo de projeto novo; a tabela Fase × nível fica na
 - [ ] Contrato declarado: entrada, estado esperado, saída/persistência. Sem contrato, paro e defino.
 - [ ] Spec/tasks existem para feature de verdade (`specs/<feature>/`).
 - [ ] Plano de paralelismo e worktree segue R1/R2 (o padrão é 1 executor + 1 revisor).
-- [ ] APIs e versões conferidas na doc ou no código local (nada inventado, nada `@latest`).
+- [ ] APIs e versões conferidas na doc ou no código local (nada inventado; `@latest` é proibido).
 - [ ] Teste falhando escrito primeiro (TDD), salvo classe `config` ou autorização.
 
 ## Checklist — antes de concluir

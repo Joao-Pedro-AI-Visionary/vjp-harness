@@ -20,8 +20,8 @@ Roda **fora do npm** (Python). Duas formas pinadas:
 # uvx (Python 3.12+)
 uvx postgres-mcp==0.3.0 --access-mode=restricted
 
-# Docker
-docker run -i --rm -e DATABASE_URI crystaldba/postgres-mcp:0.3.0 --access-mode=restricted
+# Docker (opcional — Desktop no Windows precisa WSL2 ou Hyper-V). Sempre com teto:
+docker run --memory=2g --cpus=2 -i --rm -e DATABASE_URI crystaldba/postgres-mcp:0.3.0 --access-mode=restricted
 ```
 Registre no cliente mesclando [`../config/mcp.json`](../config/mcp.json) (server `postgres`); informe `DATABASE_URI=postgresql://user:pass@host:5432/db` por env.
 

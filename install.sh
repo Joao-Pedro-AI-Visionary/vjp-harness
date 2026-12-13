@@ -214,11 +214,7 @@ if [ "$DO_INSTALL" -eq 1 ]; then
   if [ -f "$CBM_BIN" ]; then
     node "$CBM_BIN" config set ui_enabled false >/dev/null 2>&1 || true
     node "$CBM_BIN" config set auto_watch false >/dev/null 2>&1 || true
-    if command -v claude >/dev/null 2>&1 && ! ( cd "$TARGET" && claude mcp get codebase-memory >/dev/null 2>&1 ); then
-      ( cd "$TARGET" && claude mcp add -s local codebase-memory -- node .harness/tools/node_modules/codebase-memory-mcp/bin.js >/dev/null 2>&1 ) \
-        && ok "MCP codebase-memory registrado em escopo LOCAL deste projeto (nunca global)" \
-        || warn "não registrei o MCP local; opcional — a porta cbm.js funciona sem ele"
-    fi
+    info "MCP codebase-memory: não registro automático (perfil explorar). Porta: node .harness/tools/cbm.js"
     info "Indexe quando quiser: node .harness/tools/cbm.js index  (impact/callers/find — ver tools/codebase-memory-mcp.md)"
   fi
   info "Postgres MCP Pro (crystaldba) roda fora do npm: 'uvx postgres-mcp==0.3.0' ou Docker. Ver tools/postgres-mcp.md."

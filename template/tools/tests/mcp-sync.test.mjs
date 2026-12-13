@@ -106,10 +106,9 @@ test('servidor marcado "so": ["claude"] fica fora das outras CLIs (custo de cont
   assert.deepEqual(o.novos, ['context7']);
 });
 
-test('main --check acusa servidor faltando e passa depois de aplicado', () => {
+test('lista global vazia (v2.5): --check verde sem acrescentar servidor', () => {
   const home = tmp();
   fs.mkdirSync(path.join(home, '.cursor'));
-  assert.equal(silence(() => main(['--check', '--home', home])), 1);
-  assert.equal(silence(() => main(['--home', home])), 0);
   assert.equal(silence(() => main(['--check', '--home', home])), 0);
+  assert.ok(!fs.existsSync(path.join(home, '.cursor/mcp.json')) || Object.keys(lerJson(path.join(home, '.cursor/mcp.json')).mcpServers || {}).length === 0);
 });

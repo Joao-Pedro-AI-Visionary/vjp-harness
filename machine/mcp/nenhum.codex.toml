@@ -1,0 +1,2 @@
+# Overlay Codex: zero MCP. Equivalente ao --strict-mcp-config do Claude.
+# Uso: bash machine/bin/vjp-codex.sh nenhum

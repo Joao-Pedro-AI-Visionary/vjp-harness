@@ -1,26 +1,19 @@
-# Headroom — Compressor de Contexto
+# Headroom — Compressor de Contexto (opt-in)
 
-**Uso**: proxy local que comprime tudo o que o agente lê (tool outputs, logs, JSON, código, histórico) antes de ir pro modelo. Originais ficam em cache local e voltam sob demanda (`headroom_retrieve`).
+**Uso**: um proxy **compartilhado** na porta 8790. Originais em cache local (`headroom_retrieve`).
 
-## Como abrir a sessão
+Off por padrão. Não use `headroom wrap` por sessão (dois proxies = RAM dobrada).
 
-```bash
-cch                                  # = headroom wrap claude --port 8790 --code-memory none
-cch -p "pergunta"                    # args repassados ao claude
-claude                               # sem compressão (precisa dele para /remote-control)
-```
+## Windows nativo
 
-## Meta-comandos
-
-```bash
-headroom savings                     # economia acumulada
-headroom doctor --port 8790          # saúde do proxy (com sessão aberta)
-headroom telemetry                   # deve mostrar: Upload beacon: OFF
+```powershell
+~\.harness\machine\windows\vjp-headroom.ps1 start   # opt-in, um processo
+~\.harness\machine\windows\vjp-cch.ps1              # reutiliza :8790; senão claude puro
 ```
 
 ## Regras
 
-- Nada de hook no Bash: a compressão acontece no proxy, transparente.
-- `HEADROOM_BEACON=off` sempre (telemetria vem ligada por padrão).
-- Porta 8790 (a 8787 colide com serviço do WSL).
-- Se precisar da saída crua de algo comprimido, o modelo chama `headroom_retrieve`; para auditoria, salve o output completo em arquivo.
+- `HEADROOM_BEACON=off` (telemetria vem ligada).
+- Porta 8790.
+- Sem Headroom no ar, `vjp-cch.ps1` segue sem compressão.
+- Wrap por sessão só com `VJP_HEADROOM_WRAP=1` (não use na máquina de 32 GB).

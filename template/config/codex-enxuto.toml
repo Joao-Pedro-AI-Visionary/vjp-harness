@@ -1,0 +1,42 @@
+# Template Codex modo enxuto (config-reference). Copie para $CODEX_HOME/config.toml
+# ou deixe o sync-rules gravar o bloco gerenciado.
+# tool_output_token_limit e model_auto_compact_token_limit: calibrar.
+
+# calibrar
+tool_output_token_limit = 25000
+model_auto_compact_token_limit = 100000
+
+[agents]
+max_concurrent_threads_per_session = 2
+
+[windows]
+sandbox = "elevated"
+
+[features]
+mcp_lazy_stdio_startup = true
+
+# Servidores pesados desligados por padrão (enabled=false). Ligue só no overlay do perfil.
+[mcp_servers.playwright]
+enabled = false
+command = "npx"
+args = ["-y", "@playwright/mcp@0.0.75"]
+
+[mcp_servers.chrome-devtools]
+enabled = false
+command = "npx"
+args = ["-y", "chrome-devtools-mcp@1.10.1"]
+
+[mcp_servers.postgres]
+enabled = false
+command = "uvx"
+args = ["postgres-mcp==0.3.0", "--access-mode=restricted"]
+
+[mcp_servers.context7]
+enabled = false
+command = "npx"
+args = ["-y", "@upstash/context7-mcp@3.2.0"]
+
+[mcp_servers.codebase-memory]
+enabled = false
+command = "npx"
+args = ["-y", "codebase-memory-mcp@0.10.8"]

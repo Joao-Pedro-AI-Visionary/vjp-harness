@@ -1,0 +1,9 @@
+{
+  "_comment": "reviewer: memória de projeto (.gbrain no disco + codebase-memory). Sem browser/DB.",
+  "mcpServers": {
+    "codebase-memory": {
+      "command": "npx",
+      "args": ["-y", "codebase-memory-mcp@0.10.8"]
+    }
+  }
+}

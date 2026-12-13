@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * mcp-sync.js — V-JP Harness: leva os MCPs globais (template/config/mcp-global.json) a cada CLI
+ * mcp-sync.js — V-JP Harness: lista em template/config/mcp-global.json (v2.5: servers vazio;
+ * MCP é por perfil em machine/mcp/). Se a lista tiver pacotes, leva a cada CLI
  * instalada, no formato dela. Node >= 18, zero dependência.
  *
  * CLI        arquivo                                   formato

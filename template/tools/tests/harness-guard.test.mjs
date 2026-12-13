@@ -1,5 +1,4 @@
-// harness-guard.sh: avisa (nunca bloqueia) ao editar código num projeto sem .harness/.
-// Dirige o script BASH de verdade, com projetos falsos em tmp.
+// harness-guard.mjs: avisa (nunca bloqueia) ao editar código num projeto sem .harness/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
@@ -8,21 +7,13 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const GUARD = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../machine/hooks/harness-guard.sh');
-
-// No Windows o `bash` do PATH pode ser o do WSL, que come a barra do caminho
-// (`C:Users...`). O Claude Code usa o Git Bash. O teste segue o mesmo binário.
-function bashBin() {
-  if (process.platform !== 'win32') return 'bash';
-  const gitBash = 'C:\\Program Files\\Git\\bin\\bash.exe';
-  return fs.existsSync(gitBash) ? gitBash : 'bash';
-}
+const GUARD = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../machine/hooks/harness-guard.mjs');
 
 // Roda o guard como o Claude Code roda: JSON no stdin. Devolve { code, stdout }.
 function runGuard({ file, session = 's1', stateDir }) {
   const input = JSON.stringify({ session_id: session, tool_input: { file_path: file } });
   try {
-    const stdout = execFileSync(bashBin(), [GUARD.replace(/\\/g, '/')], {
+    const stdout = execFileSync(process.execPath, [GUARD], {
       input,
       encoding: 'utf8',
       env: { ...process.env, VJP_GUARD_STATE_DIR: stateDir },
@@ -51,7 +42,7 @@ test('projeto SEM harness + código-fonte -> AVISA', () => {
   const r = runGuard({ file: f, stateDir: s });
   assert.equal(r.code, 0, 'nunca bloqueia');
   assert.ok(avisou(r), 'deveria avisar');
-  assert.match(r.stdout, /install\.sh/, 'oferece o comando de instalar');
+  assert.match(r.stdout, /install\.(sh|mjs)/, 'oferece o comando de instalar');
 });
 
 test('avisa UMA VEZ por projeto/sessão (não spamma a cada arquivo)', () => {
@@ -102,10 +93,23 @@ test('vários tipos de código-fonte disparam (ts, py, go, rb, sql...)', () => {
   }
 });
 
+test('caminho Windows com espaço e barras invertidas avisa', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vjp proj '));
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  const src = path.join(root, 'src');
+  fs.mkdirSync(src);
+  const f = path.join(src, 'app.ts');
+  fs.writeFileSync(f, 'x');
+  const winPath = f.replace(/\//g, '\\');
+  const r = runGuard({ file: winPath, stateDir: stateDir() });
+  assert.equal(r.code, 0);
+  assert.ok(avisou(r));
+});
+
 test('RUIM: stdin inválido -> silencioso e exit 0 (nunca trava o trabalho)', () => {
   const r = (() => {
     try {
-      const stdout = execFileSync(bashBin(), [GUARD.replace(/\\/g, '/')], { input: 'não é json{{{', encoding: 'utf8', env: { ...process.env, VJP_GUARD_STATE_DIR: stateDir() } });
+      const stdout = execFileSync(process.execPath, [GUARD], { input: 'não é json{{{', encoding: 'utf8', env: { ...process.env, VJP_GUARD_STATE_DIR: stateDir() } });
       return { code: 0, stdout };
     } catch (e) { return { code: e.status ?? 1, stdout: String(e.stdout || '') }; }
   })();
@@ -126,7 +130,7 @@ test('a mensagem ensina o que fazer (instalar) e diz que não bloqueou', () => {
   const p = makeProject(); const s = stateDir();
   const f = path.join(p, 'src', 'app.ts'); fs.writeFileSync(f, 'x');
   const out = runGuard({ file: f, stateDir: s }).stdout;
-  assert.match(out, /install\.sh/, 'mostra como instalar');
+  assert.match(out, /install\.(sh|mjs)/, 'mostra como instalar');
   assert.match(out, /opt-out/, 'mostra como silenciar');
   const j = JSON.parse(out);                       // saída tem que ser JSON válido p/ o Claude Code
   assert.ok(j.systemMessage, 'usa systemMessage');

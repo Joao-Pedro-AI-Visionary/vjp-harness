@@ -1,0 +1,15 @@
+# Perfil $CODEX_HOME/leve.config.toml — sessão leve (sem MCP, 1 thread extra).
+# Uso: CODEX_HOME com overlay, ou `codex -c profile=leve` se a CLI aceitar include.
+
+# calibrar
+tool_output_token_limit = 16000
+model_auto_compact_token_limit = 80000
+
+[agents]
+max_concurrent_threads_per_session = 1
+
+[windows]
+sandbox = "elevated"
+
+[features]
+mcp_lazy_stdio_startup = true

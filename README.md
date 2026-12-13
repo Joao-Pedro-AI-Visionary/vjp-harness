@@ -1,7 +1,7 @@
 # V-JP Harness
 
 > **Autor:** João Pedro (V-JP) · [github.com/Joao-Pedro-AI-Visionary](https://github.com/Joao-Pedro-AI-Visionary)
-> **Versão:** 2.4.0 (fonte: [`VERSION`](./VERSION); histórico em [`CHANGELOG.md`](./CHANGELOG.md)) · Licença MIT · *método de engenharia de software orientado a IA*
+> **Versão:** 2.5.1 (fonte: [`VERSION`](./VERSION); histórico em [`CHANGELOG.md`](./CHANGELOG.md)) · Licença MIT · *método de engenharia de software orientado a IA*
 
 Ecossistema de engenharia de software orientado a IA — empacotado para instalação **determinística** em qualquer projeto.
 
@@ -90,9 +90,30 @@ Só no Claude Code, sem clonar:
 /plugin install vjp-harness@vjp
 ```
 
-Garantias: o instalador não cria pasta de CLI que você não usa e não sobrescreve servidor MCP que já existe. JSONC com comentário não é reescrito, vira aviso. Também não grava chave nenhuma: MCP que exige conta (Brave, Notion…) você adiciona na sua CLI. As versões ficam pinadas numa lista só (`template/config/mcp-global.json`), a mesma do plugin.
+## Modo enxuto (Windows nativo)
 
-Custo de contexto: as regras (~23 mil caracteres) entram uma vez por sessão. No Claude Code vão em 3 partes, porque ele só entrega inline até 10.000 caracteres por hook. Skills e agentes custam só a descrição até serem usados. Se o seu `CLAUDE.md` já importa as regras, o plugin não as repete.
+Para o PC do João **não desligar**: teto de **2** sessões Claude+Codex, MCP só da tarefa, daemons off, Ollama só na janela de GPU. Fonte única: `%UserProfile%\.harness`.
+
+```powershell
+cd <clone>
+powershell -ExecutionPolicy Bypass -File machine\windows\instalar-enxuto.ps1
+powershell -ExecutionPolicy Bypass -File machine\windows\aplicar-enxuto.ps1
+# feche o PowerShell e abra outro (variáveis Ollama)
+~\.harness\machine\windows\vjp-sessao.ps1 check
+~\.harness\machine\windows\vjp-claude.ps1 nenhum
+```
+
+Detalhe: [`machine/MACHINE.md`](./machine/MACHINE.md), [`machine/windows/ORDEM-EXECUCAO.md`](./machine/windows/ORDEM-EXECUCAO.md), [`machine/mcp/README.md`](./machine/mcp/README.md). WSL: só [`machine/windows/NOTA-WSL.md`](./machine/windows/NOTA-WSL.md). Docker Desktop é opcional (WSL2 ou Hyper-V).
+
+Garantias: o instalador não cria pasta de CLI que você não usa e não sobrescreve servidor MCP que já existe. JSONC com comentário não é reescrito, vira aviso. Também não grava chave nenhuma: MCP que exige conta (Brave, Notion…) você adiciona na sua CLI **no perfil da tarefa**, não no global. A lista `mcp-global.json` está vazia desde a v2.5.0; os pins dos perfis estão em `machine/mcp/`.
+
+Custo de contexto: o `HARNESS.md` global é o **núcleo curto** (precedência, verificação, R1/R2, compact). O resto mora em `.claude/rules/` com `paths:` (memory.md). O bundle completo segue em `AGENTS.md` para Codex (< 32 KiB). Skills e agentes custam só a descrição até serem usados.
+
+MCP por perfil economiza **RAM e processos**, não tokens: o Claude Code adia as definições de tool por padrão (costs.md, tool search).
+
+Windows nativo: Claude Code **não** tem sandbox de Bash (`setup.md`). Use `permissions.deny` e nunca modo bypass. Codex: `windows.sandbox`.
+
+Cota no meio da tarefa: skill **`troca-modelo`** (`node machine/bin/vjp-troca-modelo.mjs`). Grava `.bsd/handoff.md` e você abre sessão **nova** (Claude↔Codex ou Haiku). `/model` na mesma sessão **não é bloqueado** — só é mais caro (re-cache).
 
 Skills de terceiros (HyperFrames, ui-ux-pro-max, impeccable) vêm do repositório original de cada uma, no commit fixado em `template/config/skills-terceiros.json`. O código delas não é copiado para cá. Uma pasta de skill que você já tem, sem o marcador `.vjp-terceiros.json`, nunca é sobrescrita.
 
