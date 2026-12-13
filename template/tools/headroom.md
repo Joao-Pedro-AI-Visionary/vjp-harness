@@ -19,12 +19,15 @@ Sem `[ml]`/`[all]`: esses extras puxam o torch (vários GB). O Kompress roda em 
 
 ## Uso
 ```bash
-headroom wrap claude --port 8790 --code-memory none   # atalho: cch
+# Windows: um proxy compartilhado (opt-in), não wrap por sessão
+#   machine\windows\vjp-headroom.ps1 start
+#   machine\windows\vjp-cch.ps1
+headroom wrap claude --port 8790 --code-memory none   # legado: um proxy POR sessão — evite
 headroom savings                                      # economia acumulada
 headroom doctor --port 8790                           # com uma sessão aberta
 ```
-- **Por sessão, não global.** O `wrap` sobe o proxy, grava `ANTHROPIC_BASE_URL` só no `.claude/settings.local.json` do projeto (com hook `SessionStart` de autorreparo) e desfaz ao sair. `claude` puro continua indo direto à API.
-- **Porta 8790.** A 8787 (padrão) colide com um serviço do WSL, que o `wslrelay` repassa ao Windows: o `/health` responde, mas não é o Headroom (sintoma: `API Error: 405`).
+- **Um proxy compartilhado, opt-in.** `vjp-cch` reutiliza `:8790`. `wrap` por sessão gasta RAM; não é o padrão desde a v2.5.0. `claude` puro continua indo direto à API.
+- **Porta 8790.** A 8787 (padrão) costuma colidir com outro serviço.
 - **`--code-memory none`.** Sem isso o `wrap` registra o Serena como MCP. O harness já tem o grafo de código pela porta `tools/cbm.js`.
 - Com o proxy ativo o Claude Code desliga o `/remote-control`. Precisou dele: `claude` puro.
 

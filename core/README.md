@@ -12,7 +12,7 @@ Tudo o que um agente precisa obedecer mora **aqui**, uma regra por tema. Os arqu
 | `12-verificacao.md` | confiança × estado de verificação; gates `green/red/unknown`; `unknown ≠ green` |
 | `13-anti-falso-consenso.md` | revisor independente, pressão, revisão adversarial de arquitetura |
 | `20-operacao.md` | idioma, papel, método, engenharia, organização, cbm, frontend |
-| `30-execucao.md` | R1–R9: paralelismo, worktree, tentativas, portões, browser, versões, arquivos de regra, git, limpeza |
+| `30-execucao.md` | R1–R9: paralelismo (teto 2 sessões no Windows), worktree, tentativas, portões, MCP por perfil, versões, git, limpeza |
 | `40-dial.md` | rigor por mudança (níveis 0–3) |
 | `checklists/50…54` | início, antes de codar, antes de concluir, antes do push, projeto novo |
 | `protocolo/` | skill `projeto-novo` (corpo + Fases 0–12 em `fases/`, carregadas sob demanda) |

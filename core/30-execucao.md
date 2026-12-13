@@ -1,6 +1,6 @@
 # Execução unificada — uma regra por tema (R1–R9)
 
-**R1 Paralelismo.** O padrão é **1 executor + 1 revisor independente**. Paralelize só com frentes independentes e contrato definido antes; nunca em tarefa pequena. Agentes = o menor entre frentes independentes, teto de hardware e orçamento de tokens. **Teto de hardware padrão: 2 subagentes simultâneos** (3 se só lerem; máquina de 8 GB, sessão ociosa 400–600 MB). Teto sobe só com medição da Fase 0. Um servidor de dev por vez. Recurso compartilhado (browser CDP, banco, arquivo) força sequência. Fan-in só após os portões de cada frente.
+**R1 Paralelismo.** Padrão: **1 executor + 1 revisor**. Paralelize só com frentes independentes e contrato. **Teto Windows (~32 GB):** **2 sessões pesadas** (Claude+Codex), 1 dev server, 1 browser, 1 DB. Guard `vjp-sessao.ps1`; órfãos `vjp-orfaos.ps1`. Subagentes: 2 (3 se só lerem). Teto sobe só com Fase 0. Recurso compartilhado força sequência. Fan-in após os portões.
 
 **R2 Worktree.** O Maestro (`bsd.js`, headless) sempre isola o EXECUTOR em worktree. Na camada interativa, worktree só para **escrita concorrente** (≥2 frentes no mesmo repo), uma branch por frente, arquivos delimitados. Frente única: branch local. Revisão roda sobre `git diff`, não em worktree nova. Worktree só sai com commits preservados e nada pendente.
 
@@ -14,7 +14,7 @@
 
 Dial decide quais rodam (`40`). `gates.js` consolida a definição de pronto do pipeline: `spec-presente`, `adr-presente`, `saida-aberta` e `determinismo` bloqueiam; `prova-viva` avisa, e quem barra o push é o `pre-push`.
 
-**R5 Browser e desktop.** E2E que vale como sinal roda pelo runner (`playwright test`). O **Playwright MCP** é pinado e **local do projeto** (`config/mcp.json`), nunca global. O **chrome-devtools MCP** (CDP) é a inspeção visual global. App nativo (**agent-desktop**, CLI) não é sinal; mire só o app da tarefa, sem versionar snapshot. Automação própria (GPT/Gemini) só se autorizada. Nunca automatize login nem contorne OAuth, limite ou pagamento, nem grave token ou cookie em artefato.
+**R5 Browser e desktop.** E2E válido: `playwright test`. **Sem MCP global.** Perfis `machine/mcp/` (Playwright **ou** CDP; db; explorar; docs). Claude: `--strict-mcp-config` (`vjp-claude.ps1`). Codex: overlay `CODEX_HOME` (`vjp-codex.ps1`). Não automatize login/OAuth nem grave token.
 
 **R6 Versões.** Proibido `@latest` em config, MCP e instalação: tudo pinado e verificável (`registry.json`, `--doctor`). Pesquisar a versão mais nova (Fase 3) é recomendado; o escolhido entra **pinado**.
 
@@ -22,6 +22,6 @@ Dial decide quais rodam (`40`). `gates.js` consolida a definição de pronto do 
 
 **R8 Git e remoto.** Push, branch remota, PR, merge, issue e comentário **só com autorização explícita**. Antes de push, rode `/prepush` (fetch+rebase, segredos, suíte) e revalide após integrar o remoto; nenhum check pendente. Sem force push, `reset --hard` nem limpeza de branch compartilhada sem autorização. Commits rastreáveis: `[jp] feat|fix|refactor|docs|test: …`.
 
-**R9 Limpeza.** Encerre só o que **esta** execução iniciou: processos Node/Python, containers temporários, portas, browsers automatizados (sem tocar em sessão pessoal), workers e modelos locais ociosos. **Nunca** apague banco, volume, `.env`, migração ou dado persistente para liberar memória. Registre o encerrado e o ativo.
+**R9 Limpeza.** Encerre o que **esta** execução iniciou. Órfãos: `vjp-orfaos.ps1`. Nunca apague banco, volume, `.env` ou migração. Docker é opcional (Desktop: WSL2 ou Hyper-V).
 
 **R10 Arquivo grande.** Código até **1500 linhas**; acima, divida antes de crescer. Arquivo com mais de 1500 linhas ou 100 KB não se lê inteiro: `rg -n` e leia só o intervalo. Saída montada se edita na fonte. `arquivo-grande.js` barra o que passar (detalhe em `tools/arquivo-grande.md`).

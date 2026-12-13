@@ -1,10 +1,4 @@
 {
-    "env":  {
-                "CLAUDE_CODE_USE_OPENAI":  "1",
-                "OPENAI_BASE_URL":  "http://localhost:3099/v1",
-                "OPENAI_API_KEY":  "gqwen",
-                "OPENAI_MODEL":  "coder-model"
-            },
     "model":  "claude-sonnet-5-5",
     "hooks":  {
                   "PreToolUse":  [
@@ -13,7 +7,7 @@
                                          "hooks":  [
                                                        {
                                                            "type":  "command",
-                                                           "command":  "bash ~/.local/share/vjp-harness/machine/hooks/harness-guard.sh",
+                                                           "command":  "bash %USERPROFILE%/.harness/machine/hooks/harness-guard.sh",
                                                            "statusMessage":  "Guard V-JP: conferindo .harness/…"
                                                        }
                                                    ]
@@ -22,7 +16,7 @@
               },
     "statusLine":  {
                        "type":  "command",
-                       "command":  "/home/usuario/.nvm/versions/node/v24.15.0/bin/node /home/usuario/.claude/statusline-context.js"
+                       "command":  "node %USERPROFILE%/.claude/statusline-context.js"
                    },
     "enabledPlugins":  {
                            "vercel@claude-plugins-official":  true
@@ -55,28 +49,6 @@
                          "CronDelete",
                          "CronList"
                      ],
-    "mcpServers":  {
-                       "chrome-devtools":  {
-                                               "command":  "npx",
-                                               "args":  [
-                                                            "-y",
-                                                            "chrome-devtools-mcp@1.10.1"
-                                                        ]
-                                           },
-                       "gbrain":  {
-                                      "command":  "/home/usuario/.bun/bin/gbrain",
-                                      "args":  [
-                                                   "serve"
-                                               ]
-                                  },
-                       "context7":  {
-                                        "command":  "npx",
-                                        "args":  [
-                                                     "-y",
-                                                     "@upstash/context7-mcp@3.2.0"
-                                                 ]
-                                    }
-                   },
     "availableModels":  [
                             "claude-sonnet-5-5",
                             "claude-haiku-5-5",

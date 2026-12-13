@@ -1,0 +1,3 @@
+[mcp_servers.postgres]
+command = "uvx"
+args = ["postgres-mcp==0.3.0", "--access-mode=restricted"]

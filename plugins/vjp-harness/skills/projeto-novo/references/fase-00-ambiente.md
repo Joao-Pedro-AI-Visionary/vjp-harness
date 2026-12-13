@@ -3,7 +3,7 @@
 # Fase 0 — Descoberta do ambiente
 
 Antes de iniciar, levante:
-1. Sistema operacional: Windows (WSL), macOS ou Linux.
+1. Sistema operacional: Windows nativo (PowerShell), macOS ou Linux. WSL é legado (ver `machine/windows/NOTA-WSL.md`).
 2. CPU, RAM, GPU e VRAM disponíveis.
 3. Espaço livre em disco.
 4. Ferramentas instaladas: Node.js, Python, Docker, Git e as demais.
@@ -18,4 +18,4 @@ Comandos de detecção (só leitura): `uname -a`; `nproc` ou `sysctl -n hw.ncpu`
 
 Monte uma tabela que separe **detectado**, **informado pelo usuário** e **desconhecido**. Não presuma que uma ferramenta está instalada nem que uma conta tem determinado recurso.
 
-**Orçamento de recursos do dispositivo:** reserve memória para o SO e para os apps do usuário. Paralelismo segue R1, com teto padrão de 2 sessões. Para subir o teto, use a medição desta fase (RAM livre ÷ ~600 MB por sessão, mantendo a reserva). Não rode uma quantidade arbitrária de agentes simultâneos.
+**Orçamento de recursos do dispositivo:** reserve memória para o SO e para os apps do usuário. Paralelismo segue R1: **2 sessões pesadas** (Claude+Codex), 1 dev server, 1 browser, 1 DB. GPU (Ollama, CUDA, vídeo) em **janela separada**. Ver `machine/windows/ORDEM-EXECUCAO.md`.

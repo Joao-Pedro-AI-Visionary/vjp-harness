@@ -9,14 +9,16 @@
 - **TDD (Superpowers):** `RED → GREEN → REFACTOR` em feature, bugfix e refactor, com teste falhando antes do código de produção, salvo autorização. A classe `config` do Dial não exige teste.
 - **Contrato-primeiro:** antes de back ou front, defina entrada, estado esperado e saída/persistência (endpoint, DTO, status). Back e front consomem o mesmo contrato.
 - **Spec-driven:** feature de verdade nasce de `specs/<feature>/spec.md` + `tasks.md`, executada pelas CLIs (Claude Code, Codex, AGY, Cursor) com os subagentes da fase.
-- **Headroom:** compressão de contexto (`cch` = `headroom wrap claude`), desde que preserve requisitos, contratos e evidência. Saída completa vai para arquivo quando for preciso auditar.
+- **Headroom:** um proxy compartilhado opt-in (`vjp-cch.ps1`, :8790). Sem wrap por sessão.
+- **Cache de prompt:** regras/skills no **topo**; pedido, diff e logs no **fim**.
+- **Daemons** (CLIProxyAPI, :3099, Hermes, gstack browse, Regente): opt-in, off. Ver `machine/DAEMONS.md`.
 - **GBrain:** consulte `.gbrain/` antes de propor design. Decisão relevante vira ADR em `.gbrain/decisions.md`.
 
 ## Engenharia e organização
 - Antes de declarar conclusão, rode testes, lint, typecheck e build conforme o projeto. Proibido forçar verde (`skip`, `only`, `@ts-ignore`, `eslint-disable`, remover teste) sem autorização.
 - Comando destrutivo (`rm -rf`, `reset --hard`, force push, drop database) exige **confirmação explícita**. Mudanças pequenas, com commits claros e caminhos alterados à vista.
 - Uma pasta-raiz por projeto, nada solto em `~/Downloads` ou `/tmp`. Melhoria de harness vai para `vjp-harness`; não crie arquivo num projeto do João sem perguntar.
-- **O harness é a primeira fonte de verdade:** reutilize ferramenta, script ou template existente antes de criar. Para instalar num projeto (só quando o João pedir): `bash ~/.local/share/vjp-harness/install.sh --target <dir> --name <nome>`.
+- **Fonte de verdade:** `%UserProfile%\.harness` (`instalar-enxuto.ps1`). Projeto só se o João pedir.
 - **Grafo de código:** `node .harness/tools/cbm.js impact` antes de abrir vizinho às cegas. Até 3 chamadas por portão, sem `semantic_query`. Sem binário, siga sem o grafo. MCP só local.
 
 ## Frontend: UI/UX Pro Max obrigatória

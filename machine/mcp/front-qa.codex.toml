@@ -1,0 +1,4 @@
+# Codex: Playwright (não combine com chrome-devtools na mesma sessão).
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@0.0.75"]

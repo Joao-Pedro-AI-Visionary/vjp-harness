@@ -62,7 +62,7 @@ if ! grep -q "# vjp-harness: headroom" "$HOME/.bashrc" 2>/dev/null; then
 
 # vjp-harness: headroom
 export HEADROOM_BEACON=off
-cch() { headroom wrap claude --port 8790 --code-memory none -- "$@"; }
+cch() { bash "$HOME/.harness/machine/bin/vjp-cch.sh" "$@" 2>/dev/null || { echo "Headroom opt-in: machine/windows/vjp-headroom.ps1 start (Windows) ou machine/bin/vjp-headroom.sh start"; claude "$@"; }; }
 RC
   echo "HEADROOM_BEACON=off e atalho cch adicionados ao ~/.bashrc"
 fi
@@ -85,7 +85,7 @@ NODE_BIN="$(command -v node)"
 sed -e "s|/home/usuario|$HOME|g" \
     -e "s|$HOME/.nvm/versions/node/v[0-9.]*/bin/node|$NODE_BIN|g" \
     "$EXPORT/settings.template.json" > "$CLAUDE_DIR/settings.json"
-echo "settings.json instalado (statusline, guard V-JP, MCPs chrome-devtools+gbrain+context7)"
+echo "settings.json instalado (statusline, guard V-JP, SEM MCP global — perfis em machine/mcp/)"
 # Roteador de fase nos subagentes de usuário (Claude, Cursor, Codex). Idempotente.
 # Não grava modelo na AGY: settings.json não tem essa chave; Gemini já é o padrão.
 MODEL_ROUTER="$HERE/../template/tools/model-router.js"

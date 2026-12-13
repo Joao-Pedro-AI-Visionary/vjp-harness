@@ -1,6 +1,24 @@
 # Changelog
 
-Formato: versão · data · o que mudou. Histórico anterior à v2: `README.md` (Novidades), `machine/MACHINE.md` §6 e o `git log`.
+Formato: versão · data · o que mudou. Histórico anterior à v2: `README.md` (Novidades), `machine/MACHINE.md` e o `git log`.
+
+## 2.5.0 — 2026-12-13 — modo enxuto (Windows nativo)
+
+A máquina do João (Ryzen 7 5700G, RTX 3060, 32 GB) desligava com muitos agentes. O método (planner → nfr → contrato → researcher → executor TDD → reviewer) **permanece**. Corta-se desperdício de RAM/GPU. Alvo: **Windows nativo** (WSL desinstalado).
+
+### Novo
+- Teto de **2 sessões pesadas** (Claude Code + Codex), 1 dev server, 1 browser, 1 DB. Guard: `machine/windows/vjp-sessao.ps1`. Órfãos: `vjp-orfaos.ps1` (`Get-Process` / CIM).
+- MCP **só por perfil** (`machine/mcp/`): front-qa (Playwright **ou** chrome-devtools), db, explorar, docs. Claude: `--strict-mcp-config`. Codex: overlay `CODEX_HOME` (`vjp-codex.ps1`). `mcp-global.json` e o plugin ficam **sem** servidores.
+- Daemons **opt-in** (`machine/DAEMONS.md`): CLIProxyAPI `:8317`, proxy `:3099` (saiu do settings), Hermes, gstack browse, Regente, Headroom. Headroom = **um** proxy compartilhado (`vjp-headroom.ps1` / `vjp-cch.ps1`), não wrap por sessão.
+- Ollama: `OLLAMA_KEEP_ALIVE=0`, `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1` via variáveis de **usuário Windows** (`aplicar-enxuto.ps1`).
+- Instalador idempotente `instalar-enxuto.ps1` → `%UserProfile%\.harness`, com backup das cópias antigas.
+- Ordem código vs GPU: `machine/windows/ORDEM-EXECUCAO.md`. Docker opcional (Desktop precisa WSL2 ou Hyper-V); `docker run` com `--memory`/`--cpus`.
+- Cache de prompt documentado (prefixo estável no topo).
+- `archive/agenthermes/` (MEMORY, USER, skills úteis). Skills duplicadas plugin = geradas de `machine/export/skills/`.
+
+### Removido / desligado
+- MCP global no settings e no plugin. Bloco `env` `:3099` no `settings.template.json`.
+- `.wslconfig` e scripts de instalação WSL (nota em `windows/NOTA-WSL.md`).
 
 ## 2.4.0 — 2026-10-23 — tudo o que roda na máquina do autor, noutra máquina
 
