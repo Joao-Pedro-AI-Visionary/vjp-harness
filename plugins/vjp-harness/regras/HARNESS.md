@@ -1,5 +1,5 @@
 <!-- GERADO por sync-rules.js a partir de core/ (núcleo Claude ≤200 linhas; resto em .claude/rules/) — não edite aqui: edite core/ e rode sync-rules. -->
-# V-JP Harness — Regras Globais (geradas de core/) — núcleo v2.5.1
+# V-JP Harness — Regras Globais (geradas de core/) — núcleo v2.5.2
 
 # V-JP Harness v2 — precedência e fonte única
 

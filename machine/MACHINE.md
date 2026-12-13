@@ -1,4 +1,4 @@
-# Harness JP — Replicação de Máquina (v2.5.1)
+# Harness JP — Replicação de Máquina (v2.5.2)
 
 > Alvo **2026-12-13**: Windows nativo (PowerShell, `%UserProfile%\.harness`). Claude Code e Codex no Windows.
 > WSL foi desinstalado na máquina do João — nota curta em [`windows/NOTA-WSL.md`](./windows/NOTA-WSL.md).
@@ -48,10 +48,11 @@ Opcional. Docker Desktop exige WSL2 ou Hyper-V. Sem Docker, use `uvx` para Postg
 
 Node 24, Bun, uv, Claude Code, Headroom 0.39.1 (opt-in), gbrain sob demanda. Skills leves em `export/skills/` (fonte); gstack **não** vendorizado.
 
-Hooks: PreToolUse Write|Edit → `harness-guard.sh` em `%UserProfile%\.harness\machine\hooks\`.
+Hooks: PreToolUse Write|Edit → `node <abs>/harness-guard.mjs`; SessionStart → `node <abs>/cli-session-start.mjs claude|codex`. Sem bash e sem `%USERPROFILE%`.
 
 ## Changelog deste pacote (recente)
 
+- **2026-12-13 (v2.5.2)** — Instalador enxuto: `.ps1` UTF-8 BOM / ASCII; merge de settings/CLAUDE.md/hooks.json (hooks `node` com caminho absoluto; backup com timestamp).
 - **2026-12-13 (v2.5.1)** — Rodada X (Adotar já): mínimos Claude 2.1.346 / Codex 0.177.4, MCP em `profiles/`, hooks Node, limites Codex, permissions.deny, HARNESS curto + `.claude/rules/`, compact, skill `troca-modelo` (handoff, sem bloquear `/model`).
 - **2026-12-13 (v2.5.0)** — Modo enxuto Windows nativo: teto 2, MCP por perfil, daemons opt-in, Headroom compartilhado, Ollama via `setx`/User env, instalador `%UserProfile%\.harness`. Sem `.wslconfig`.
 - Histórico anterior (v1.22–v2.4, RTK→Headroom, fonte única `core/`): ver `CHANGELOG.md` e o git log. Snapshot antigo de 2026-06-12 (WSL2) está superado.

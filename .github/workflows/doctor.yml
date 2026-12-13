@@ -44,3 +44,6 @@ jobs:
       - name: Regras sem drift (core/ → AGENTS.md, HARNESS.md, skill projeto-novo, AGENT_RULES §1.1)
         working-directory: template/tools
         run: node sync-rules.js --check
+
+      - name: .ps1 UTF-8 BOM se houver nao-ASCII
+        run: node machine/windows/check-ps1-encoding.mjs .

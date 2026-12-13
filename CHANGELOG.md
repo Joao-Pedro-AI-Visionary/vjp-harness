@@ -2,6 +2,20 @@
 
 Formato: versão · data · o que mudou. Histórico anterior à v2: `README.md` (Novidades), `machine/MACHINE.md` e o `git log`.
 
+## 2.5.2 — 2026-12-13 — instalador enxuto: encoding e merge
+
+Dois bugs do instalador Windows (`instalar-enxuto.ps1`).
+
+### Encoding
+- Scripts `.ps1` passam a ser ASCII (sem setas/acentos) e UTF-8 com BOM no working tree (`.gitattributes` `working-tree-encoding=UTF-8-BOM`, `.editorconfig` `charset = utf-8-bom`).
+- Checagem `machine/windows/check-ps1-encoding.mjs`: falha se algum `.ps1` tiver byte não-ASCII sem BOM. Entra no `npm run check` e no workflow `doctor`.
+
+### Merge (não sobrescreve)
+- `merge-enxuto.mjs`: preserva todas as chaves de `~/.claude/settings.json`; força `attribution.commit`/`pr` vazios e `includeCoAuthoredBy: false`; mescla só hooks do harness (marcador `harness-guard` / `cli-session-start`); remove só `mcpServers` globais e `env.ANTHROPIC_BASE_URL`.
+- `CLAUDE.md`: bloco `<!-- vjp-harness:start/end -->`; o resto do arquivo fica.
+- `~/.codex/hooks.json`: `command` usa `node` + caminho absoluto do `.mjs` (sem bash, sem `%USERPROFILE%`).
+- Backup com timestamp (`.bak-yyyyMMdd-HHmmss`) antes de alterar settings, CLAUDE.md e hooks.json.
+
 ## 2.5.1 — 2026-12-13 — Adotar já (rodada X) no modo enxuto
 
 Itens 1–8 da pesquisa rodada-X, conferidos nas docs oficiais (changelog Claude 2.1.346, Codex 0.177.4, config-reference, memory.md, prompt-caching.md, costs.md, setup.md). Metodologia intacta (só mover regras).

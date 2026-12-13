@@ -1,4 +1,4 @@
-# vjp-codex.ps1 — Codex no Windows com overlay MCP do perfil (nao ha --strict-mcp-config).
+﻿# vjp-codex.ps1 - Codex no Windows com overlay MCP do perfil (nao ha --strict-mcp-config).
 param(
   [Parameter(Position = 0)]
   [string]$Perfil = 'nenhum',
