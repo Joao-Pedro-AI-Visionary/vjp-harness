@@ -98,6 +98,21 @@ test('não vaza valor de chave, URI nem beacon', () => {
   assert.match(blob, /definida/);
 });
 
+test('Claude Code abaixo de 2.1.346 é AVISO (não FALTA)', () => {
+  const r = evaluateChecklist(probes({
+    commands: {
+      ...okNode, ...okPy, ...okGit,
+      'claude --version': { ok: true, stdout: '2.1.300 (Claude Code)\n' },
+      'codex --version': { ok: true, stdout: 'codex-cli 0.177.4\n' },
+    },
+  }), { pins });
+  const claude = r.rows.find((x) => x.id === 'cli-claude');
+  assert.equal(claude.status, STATUS.AVISO);
+  assert.match(claude.detail, /2\.1\.346/);
+  const codex = r.rows.find((x) => x.id === 'cli-codex');
+  assert.equal(codex.status, STATUS.OK);
+});
+
 test('CLI ausente traz o comando oficial da plataforma', () => {
   const r = evaluateChecklist(probes({
     platform: 'darwin',

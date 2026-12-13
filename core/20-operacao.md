@@ -10,7 +10,8 @@
 - **Contrato-primeiro:** antes de back ou front, defina entrada, estado esperado e saída/persistência (endpoint, DTO, status). Back e front consomem o mesmo contrato.
 - **Spec-driven:** feature de verdade nasce de `specs/<feature>/spec.md` + `tasks.md`, executada pelas CLIs (Claude Code, Codex, AGY, Cursor) com os subagentes da fase.
 - **Headroom:** um proxy compartilhado opt-in (`vjp-cch.ps1`, :8790). Sem wrap por sessão.
-- **Cache de prompt:** regras/skills no **topo**; pedido, diff e logs no **fim**.
+- **Cache de prompt:** regras/skills no **topo**; pedido, diff e logs no **fim**. Prefira um modelo por sessão. Trocar no meio (`/model`) **é permitido** (cota/429) mas re-cacheia o histórico — use a skill `troca-modelo` (`.bsd/handoff.md` + sessão nova). MCP por perfil economiza **RAM e processos**, não tokens (tool search adia definições).
+- **Compactação:** `/clear` entre tarefas sem relação; no rewind, "Summarize from here" quando o início ainda importa. Heap ~2,5 GB: `claude --continue` em processo novo.
 - **Daemons** (CLIProxyAPI, :3099, Hermes, gstack browse, Regente): opt-in, off. Ver `machine/DAEMONS.md`.
 - **GBrain:** consulte `.gbrain/` antes de propor design. Decisão relevante vira ADR em `.gbrain/decisions.md`.
 

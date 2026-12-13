@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   START, END, upsertBlock, loadCore, renderBundle, renderSkill, renderAgyRule, renderCursorRule,
-  renderClaudeBlock, mergeCodexHooks, codexHookCommand, planProject, planGlobal, planRepo, applyOps,
+  renderClaudeBlock, renderClaudeHarness, renderClaudeRuleFiles, CLAUDE_HARNESS_CORE_RELS, mergeCodexHooks, codexHookCommand, planProject, planGlobal, planRepo, applyOps,
   listRealSkills, HOOK_SCRIPT, main,
 } from '../sync-rules.js';
 
@@ -36,6 +36,21 @@ test('bundle é determinístico, contém a sentinela e cabe no limite do AGY (24
   assert.ok(Buffer.byteLength(a) <= 24000, `bundle com ${Buffer.byteLength(a)} bytes`);
   assert.ok(!/\r/.test(a));
   assert.ok(a.includes('1. **Fase 0 — Ambiente:**'), 'primeiro item do checklist de projeto novo');
+});
+
+test('HARNESS núcleo ≤200 linhas; regras path-scoped somam o always-on (nada some)', () => {
+  const h = renderClaudeHarness(core);
+  assert.ok(h.split('\n').length <= 200, `HARNESS com ${h.split('\n').length} linhas`);
+  assert.match(h, /Compact instructions/);
+  assert.match(h, /troca-modelo/);
+  assert.match(h, /Nunca bloquear/);
+  const rules = renderClaudeRuleFiles(core);
+  const moved = Object.values(rules).join('\n');
+  for (const m of core.modules) {
+    const hay = CLAUDE_HARNESS_CORE_RELS.includes(m.rel) ? h : moved;
+    assert.ok(hay.includes(m.text.trim()), `sumiu core/${m.rel}`);
+  }
+  assert.ok(Buffer.byteLength(renderBundle(core), 'utf8') <= (core.manifest.limits.codexProjectDocMaxBytes || 32768));
 });
 
 test('bundle acima do limite falha em vez de truncar em silêncio', () => {
@@ -125,7 +140,8 @@ test('modo projeto: aplica, segunda rodada não muda nada e --check fica verde',
     '.claude/skills/projeto-novo/SKILL.md', `.harness/tools/hooks/${HOOK_SCRIPT}`, '.harness/tools/hooks/cli-session-start.sh', '.codex/hooks.json', '.codex/vjp-cli.json', '.claude/settings.json']) {
     assert.ok(fs.existsSync(path.join(d, p)), p);
   }
-  assert.equal(fs.existsSync(path.join(d, '.codex/config.toml')), false, 'config.toml não é criado sem chave oficial para gravar');
+  assert.equal(fs.existsSync(path.join(d, '.codex/config.toml')), true, 'config.toml recebe o bloco gerenciado de limites');
+  assert.match(fs.readFileSync(path.join(d, '.codex/config.toml'), 'utf8'), /max_concurrent_threads_per_session = 2/);
   if (process.platform !== 'win32') assert.ok(fs.statSync(path.join(d, `.harness/tools/hooks/${HOOK_SCRIPT}`)).mode & 0o100, 'hook executável');
   const codexHooks = JSON.parse(fs.readFileSync(path.join(d, '.codex/hooks.json'), 'utf8'));
   assert.equal(codexHooks.hooks.SessionStart[0].matcher, 'startup|resume|clear|compact|fork');
@@ -171,7 +187,7 @@ test('modo global (HOME temporário): ~/.codex/AGENTS.md, GEMINI.md, HARNESS.md 
   const legacy = fs.readFileSync(path.join(home, 'AGENTS.md'), 'utf8');
   assert.ok(!legacy.includes('v1 velho') && legacy.includes(core.manifest.sentinel));
   const real = listRealSkills(path.join(REPO, 'machine/export/skills'));
-  assert.ok(real.includes('projeto-novo') && real.includes('test-gate') && !real.includes('autoplan'));
+  assert.ok(real.includes('projeto-novo') && real.includes('test-gate') && real.includes('troca-modelo') && !real.includes('autoplan'));
   for (const t of ['.claude/skills', '.agents/skills', '.gemini/config/skills', '.gemini/antigravity-cli/skills']) {
     for (const s of real) assert.ok(fs.existsSync(path.join(home, t, s, 'SKILL.md')), `${t}/${s}`);
   }

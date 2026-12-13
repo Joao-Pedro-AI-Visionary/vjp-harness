@@ -6,7 +6,7 @@
  *
  * Gerado (não edite à mão):  .claude-plugin/marketplace.json, plugins/vjp-harness/.claude-plugin/plugin.json,
  *                            plugins/vjp-harness/{skills,agents,regras}/, plugins/vjp-harness/.mcp.json,
- *                            plugins/vjp-harness/hooks/harness-guard.sh
+ *                            plugins/vjp-harness/hooks/harness-guard.mjs
  * Escrito à mão:             plugins/vjp-harness/{hooks/hooks.json,hooks/regras.mjs,bin/}
  *
  * Fontes: machine/export/skills/ (skills), template/agents/ (agentes), machine/export/HARNESS.md
@@ -78,6 +78,12 @@ export function planPlugin(root) {
   }));
 
   add(path.join(dest, 'regras', 'HARNESS.md'), sanitize(fs.readFileSync(path.join(root, 'machine', 'export', 'HARNESS.md'), 'utf8')));
+  const rulesSrc = path.join(root, 'machine', 'export', 'claude-rules');
+  if (fs.existsSync(rulesSrc)) {
+    for (const name of fs.readdirSync(rulesSrc).sort()) {
+      add(path.join(dest, 'regras', 'rules', name), sanitize(fs.readFileSync(path.join(rulesSrc, name), 'utf8')));
+    }
+  }
 
   const skillsSrc = path.join(root, 'machine', 'export', 'skills');
   for (const name of fs.readdirSync(skillsSrc).sort()) {
@@ -102,7 +108,7 @@ export function planPlugin(root) {
     mcpServers: Object.fromEntries(Object.entries(servers).map(([n, s]) => [n, { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/bin/npx-mcp.mjs', s.package] }])),
   }));
 
-  add(path.join(dest, 'hooks', 'harness-guard.sh'), sanitize(fs.readFileSync(path.join(root, 'machine', 'hooks', 'harness-guard.sh'), 'utf8')));
+  add(path.join(dest, 'hooks', 'harness-guard.mjs'), sanitize(fs.readFileSync(path.join(root, 'machine', 'hooks', 'harness-guard.mjs'), 'utf8')));
   return ops;
 }
 

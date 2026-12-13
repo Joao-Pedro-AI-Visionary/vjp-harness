@@ -27,6 +27,33 @@ function Backup-IfExists {
   }
 }
 
+function Get-CliVersion([string]$Bin) {
+  try { (& $Bin --version 2>$null | Out-String).Trim() } catch { '' }
+}
+function Test-VersionAtLeast([string]$Found, [string]$Min) {
+  $fa = @($Found -replace '[^\d.].*', '' -split '\.' | ForEach-Object { [int]($_ -replace '\D','') })
+  $ma = @($Min -split '\.' | ForEach-Object { [int]$_ })
+  while ($fa.Count -lt 3) { $fa += 0 }
+  while ($ma.Count -lt 3) { $ma += 0 }
+  for ($i = 0; $i -lt 3; $i++) {
+    if ($fa[$i] -gt $ma[$i]) { return $true }
+    if ($fa[$i] -lt $ma[$i]) { return $false }
+  }
+  return $true
+}
+$claudeMin = '2.1.346'
+$codexMin = '0.177.4'
+$cv = Get-CliVersion 'claude'
+Write-Host "claude: $cv"
+if (-not $cv -or -not (Test-VersionAtLeast $cv $claudeMin)) {
+  Write-Warning "Claude Code minimo $claudeMin (changelog: RAM no Windows). Atual: $cv"
+}
+$xv = Get-CliVersion 'codex'
+Write-Host "codex: $xv"
+if (-not $xv -or -not (Test-VersionAtLeast $xv $codexMin)) {
+  Write-Warning "Codex CLI minimo $codexMin. Atual: $xv"
+}
+
 Write-Host "=== V-JP Harness — instalar fonte unica em $dest ==="
 Write-Host "fonte: $RepoRoot"
 
@@ -85,7 +112,14 @@ foreach ($f in @('HEADROOM.md', 'CLAUDE.md')) {
 
 Write-Host ''
 Write-Host 'Daemons opt-in (off): CLIProxyAPI :8317, proxy :3099, Hermes, gstack browse, Regente, Headroom serve.'
-Write-Host 'MCP: use machine\windows\vjp-claude.ps1 -Perfil <docs|db|front-qa|...>'
+$codexHome = Join-Path $env:USERPROFILE '.codex'
+New-Item -ItemType Directory -Force -Path $codexHome | Out-Null
+foreach ($perfil in @('leve.config.toml', 'pesado.config.toml')) {
+  $src = Join-Path $dest "machine\codex\$perfil"
+  if (Test-Path $src) { Copy-Item $src (Join-Path $codexHome $perfil) -Force }
+}
+Write-Host 'MCP: use node machine\bin\vjp-claude.mjs <docs|db|front-qa|planner|reviewer>'
+Write-Host 'Codex perfis: %USERPROFILE%\.codex\leve.config.toml e pesado.config.toml'
 Write-Host 'Teto: .\vjp-sessao.ps1 check   orfaos: .\vjp-orfaos.ps1'
 Write-Host 'Ollama: .\aplicar-enxuto.ps1'
 Write-Host "fonte unica: $dest  (nao use copia por projeto como fonte do metodo)"

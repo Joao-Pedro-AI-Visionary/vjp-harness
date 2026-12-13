@@ -14,11 +14,11 @@
 
 Dial decide quais rodam (`40`). `gates.js` consolida a definição de pronto do pipeline: `spec-presente`, `adr-presente`, `saida-aberta` e `determinismo` bloqueiam; `prova-viva` avisa, e quem barra o push é o `pre-push`.
 
-**R5 Browser e desktop.** E2E válido: `playwright test`. **Sem MCP global.** Perfis `machine/mcp/` (Playwright **ou** CDP; db; explorar; docs). Claude: `--strict-mcp-config` (`vjp-claude.ps1`). Codex: overlay `CODEX_HOME` (`vjp-codex.ps1`). Não automatize login/OAuth nem grave token.
+**R5 Browser e desktop.** E2E válido: `playwright test`. **Sem MCP global.** Perfis `machine/mcp/profiles/` (Playwright **ou** CDP; db; explorar; docs; planner/reviewer). Claude: `--strict-mcp-config` (`vjp-claude.mjs`). Codex: overlay `CODEX_HOME` (`vjp-codex.ps1`). Windows nativo: Claude **não** tem sandbox de Bash — `permissions.deny` no settings; nunca bypass. Codex: `windows.sandbox = "elevated"`. Não automatize login/OAuth nem grave token.
 
 **R6 Versões.** Proibido `@latest` em config, MCP e instalação: tudo pinado e verificável (`registry.json`, `--doctor`). Pesquisar a versão mais nova (Fase 3) é recomendado; o escolhido entra **pinado**.
 
-**R7 Arquivos de regra.** Gerados de `core/` por `sync-rules.js`: `AGENTS.md` (Codex, AGY, Cursor), `~/.codex/AGENTS.md`, `CLAUDE.md` (`@imports`), `~/.claude/HARNESS.md`, `~/.gemini/GEMINI.md`, `.agents/rules/`, `.cursor/rules/` e skills. Ninguém espelha à mão; `--check` acusa drift.
+**R7 Arquivos de regra.** Gerados de `core/` por `sync-rules.js`: `AGENTS.md` (Codex, AGY, Cursor — bundle), `HARNESS.md` (núcleo curto ≤200 linhas), `.claude/rules/` com `paths:` (resto moved, nada apagado), `CLAUDE.md` (`@imports`), `~/.gemini/GEMINI.md`, `.agents/rules/`, `.cursor/rules/` e skills. Ninguém espelha à mão; `--check` acusa drift.
 
 **R8 Git e remoto.** Push, branch remota, PR, merge, issue e comentário **só com autorização explícita**. Antes de push, rode `/prepush` (fetch+rebase, segredos, suíte) e revalide após integrar o remoto; nenhum check pendente. Sem force push, `reset --hard` nem limpeza de branch compartilhada sem autorização. Commits rastreáveis: `[jp] feat|fix|refactor|docs|test: …`.
 

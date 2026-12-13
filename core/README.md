@@ -30,9 +30,10 @@ Tudo o que um agente precisa obedecer mora **aqui**, uma regra por tema. Os arqu
 | `.agents/skills/projeto-novo/`, `.claude/skills/projeto-novo/` | Codex/AGY · Claude Code | skill |
 | `.codex/hooks.json` (merge) | Codex | hook de orçamento de testes via `git rev-parse --show-toplevel` |
 | `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` (bloco) | Codex · Antigravity | bundle global |
-| `~/.claude/HARNESS.md` (arquivo inteiro) | Claude Code | bundle global |
+| `~/.claude/HARNESS.md` (núcleo ≤200 linhas) | Claude Code | precedência, verificação, R1/R2, compact |
+| `.claude/rules/*.md` (`paths:`) | Claude Code | resto do always-on (nada apagado) |
 | `~/.claude/skills`, `~/.agents/skills`, `~/.gemini/config/skills`, `~/.gemini/antigravity-cli/skills` | todas | fan-out das skills reais + `projeto-novo` |
-| `machine/export/AGENTS.md` = `HARNESS.md`, `machine/export/skills/projeto-novo/`, bloco R1–R9 em `template/AGENT_RULES.md` | repo | espelhos versionados |
+| `machine/export/AGENTS.md` (bundle), `HARNESS.md` (núcleo), `claude-rules/`, bloco R1–R9 em `template/AGENT_RULES.md` | repo | espelhos versionados |
 
 ## Comandos
 

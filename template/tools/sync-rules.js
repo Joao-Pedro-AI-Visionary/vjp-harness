@@ -111,8 +111,73 @@ export function renderBundle(core) {
   const bytes = Buffer.byteLength(out, 'utf8');
   const max = manifest.limits?.bundleMaxBytes ?? 24000;
   if (bytes > max) throw new Error(`bundle always-on com ${bytes} bytes > limite ${max} (AGY trunca acima de 24.000; Codex soma 32 KiB). Enxugue core/.`);
+  const codexMax = manifest.limits?.codexProjectDocMaxBytes ?? 32768;
+  if (bytes > codexMax) throw new Error(`bundle always-on com ${bytes} bytes > project_doc_max_bytes ${codexMax} (Codex corta AGENTS.md)`);
   if (!out.includes(manifest.sentinel)) throw new Error('frase-sentinela do manifest não aparece no bundle');
   return out;
+}
+
+export const CLAUDE_HARNESS_CORE_RELS = ['00-precedencia.md', '12-verificacao.md'];
+export const CLAUDE_RULE_PATHS = {
+  '10-principios.md': ['**/*'],
+  '11-comportamento-e-tom.md': ['**/*'],
+  '13-anti-falso-consenso.md': ['**/*'],
+  '20-operacao.md': ['**/*'],
+  '30-execucao.md': ['**/*'],
+  '40-dial.md': ['**/*'],
+  'checklists/50-inicio.md': ['**/*'],
+  'checklists/51-antes-de-codar.md': ['**/*.{ts,tsx,js,jsx,py,go,rs}'],
+  'checklists/52-antes-de-concluir.md': ['**/*'],
+  'checklists/53-antes-do-push.md': ['**/.git/**', '**/*'],
+  'checklists/54-projeto-novo.md': ['**/*'],
+};
+
+export function extractR1R2(execMd) {
+  return String(execMd).split('\n').filter((l) => /^\*\*R[12] /.test(l)).join('\n');
+}
+
+export function renderClaudeHarness(core) {
+  const { manifest, modules } = core;
+  const byRel = Object.fromEntries(modules.map((m) => [m.rel, m.text]));
+  const r12 = extractR1R2(byRel['30-execucao.md'] || '');
+  const parts = [
+    GEN('core/ (núcleo Claude ≤200 linhas; resto em .claude/rules/)'),
+    `# ${manifest.title} — núcleo v${manifest.version}`,
+    '',
+    (byRel['00-precedencia.md'] || '').replace(/\n$/, ''),
+    '',
+    (byRel['12-verificacao.md'] || '').replace(/\n$/, ''),
+    '',
+    '## Execução (R1 e R2) — o resto de `30` está em `.claude/rules/`',
+    r12,
+    '',
+    '# Compact instructions',
+    'Ao compactar, preservar: saída de testes que falharam, diffs aplicados, contrato da API, decisões (ADR) e a próxima ação.',
+    '',
+    '## Sessão, cache e compactação',
+    '- Prefira um modelo por sessão. Trocar no meio é **permitido** (cota) mas caro: skill `troca-modelo` grava `.bsd/handoff.md` e você abre sessão nova. Nunca bloquear `/model`.',
+    '- `/clear` entre tarefas sem relação. No menu de rewind, "Summarize from here" quando o início ainda importa (em vez de `/compact`).',
+    '- Aviso de heap ~2,5 GB: feche e `claude --continue` num processo novo.',
+    '',
+  ];
+  const out = normalize(parts.join('\n'));
+  const lines = out.split('\n').length;
+  if (lines > 200) throw new Error(`HARNESS.md núcleo com ${lines} linhas > 200 (memory.md)`);
+  return out;
+}
+
+export function renderClaudeRuleFiles(core) {
+  const files = {};
+  for (const m of core.modules) {
+    if (CLAUDE_HARNESS_CORE_RELS.includes(m.rel)) continue;
+    const paths = CLAUDE_RULE_PATHS[m.rel] || ['**/*'];
+    const fm = ['---', 'paths:'];
+    for (const p of paths) fm.push(`  - ${JSON.stringify(p)}`);
+    fm.push('---', '');
+    const name = m.rel.replace(/\//g, '-');
+    files[name] = normalize([...fm, GEN(`core/${m.rel}`), '', m.text].join('\n'));
+  }
+  return files;
 }
 
 export function renderSkill(core, skill) {
@@ -219,8 +284,12 @@ function walkFiles(dir, base = dir) {
 export function planRepo(core, repoRoot) {
   const ops = [];
   const bundle = renderBundle(core);
+  const harness = renderClaudeHarness(core);
   ops.push({ path: path.join(repoRoot, 'machine/export/AGENTS.md'), kind: 'file', content: bundle });
-  ops.push({ path: path.join(repoRoot, 'machine/export/HARNESS.md'), kind: 'file', content: bundle });
+  ops.push({ path: path.join(repoRoot, 'machine/export/HARNESS.md'), kind: 'file', content: harness });
+  for (const [name, content] of Object.entries(renderClaudeRuleFiles(core))) {
+    ops.push({ path: path.join(repoRoot, 'machine/export/claude-rules', name), kind: 'file', content });
+  }
   for (const s of core.skills) {
     for (const [rel, content] of Object.entries(renderSkill(core, s))) {
       ops.push({ path: path.join(repoRoot, 'machine/export/skills', s.name, rel), kind: 'file', content });
@@ -249,6 +318,9 @@ export function planProject(core, target, { repoRoot = null } = {}) {
   }
   ops.push({ path: path.join(target, 'AGENTS.md'), kind: 'block', inner: bundle.replace(/\n$/, '') });
   ops.push({ path: path.join(target, 'CLAUDE.md'), kind: 'block', inner: renderClaudeBlock(core) });
+  for (const [name, content] of Object.entries(renderClaudeRuleFiles(core))) {
+    ops.push({ path: path.join(target, '.claude/rules', name), kind: 'file', content });
+  }
   for (const r of core.manifest.conditionalRules || []) {
     ops.push({ path: path.join(target, '.agents/rules', `${r.id}.md`), kind: 'file', content: renderAgyRule(core, r) });
     ops.push({ path: path.join(target, '.cursor/rules', `${r.id}.mdc`), kind: 'file', content: renderCursorRule(core, r) });
@@ -309,7 +381,11 @@ export function planGlobal(core, repoRoot, home, { skipClaude = false, onlyInsta
 function planGlobalTodos(core, repoRoot, home) {
   const ops = [];
   const bundle = renderBundle(core);
-  ops.push({ path: path.join(home, '.claude/HARNESS.md'), kind: 'file', content: bundle });
+  const harness = renderClaudeHarness(core);
+  ops.push({ path: path.join(home, '.claude/HARNESS.md'), kind: 'file', content: harness });
+  for (const [name, content] of Object.entries(renderClaudeRuleFiles(core))) {
+    ops.push({ path: path.join(home, '.claude/rules', name), kind: 'file', content });
+  }
   ops.push({ path: path.join(home, '.codex/AGENTS.md'), kind: 'block', inner: bundle.replace(/\n$/, '') });
   ops.push({ path: path.join(home, '.gemini/GEMINI.md'), kind: 'block', inner: bundle.replace(/\n$/, '') });
   // opencode e derivados (mimo, kilo) leem <config>/AGENTS.md e só caem no ~/.claude/CLAUDE.md sem ele,
@@ -378,7 +454,7 @@ function desiredOf(op) {
   }
   const same = cur != null && cur.equals(want) && !modeDrift;
   // Arquivo novo e vazio: não cria config.toml só para dizer que não há chave a gravar.
-  if (op.kind === 'codex-config' && !exists && want.length === 0) return { want, same: true, exists };
+  if (op.kind === 'codex-config' && !exists && want.length === 0) return { want, same: true, exists }; // empty managed is skipped; mergeCodexConfig now always writes limits
   return { want, same, exists };
 }
 

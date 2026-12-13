@@ -13,7 +13,8 @@ export const CODEX_CONFIG_START = '# vjp-harness:codex:start';
 export const CODEX_CONFIG_END = '# vjp-harness:codex:end';
 export const CODEX_SESSION_MATCHER = 'startup|resume|clear|compact|fork';
 export const CLAUDE_SESSION_MATCHER = 'startup|resume|clear|compact|fork';
-export const CLAUDE_MIN_VERSION = '2.1.296';
+export const CLAUDE_MIN_VERSION = '2.1.346';
+export const CODEX_MIN_VERSION = '0.177.4';
 export const OFFICIAL_PLUGINS = ['claude-code-setup', 'receipts'];
 export const OFFICIAL_MARKETPLACE = 'claude-plugins-official';
 export const OFFICIAL_MARKETPLACE_REPO = 'anthropics/claude-plugins-official';
@@ -50,20 +51,45 @@ function ensureNl(s) {
   return s.replace(/\n*$/, '\n');
 }
 
-// Remove o bloco gerenciado que chegou a gravar [features] worktrees.
-// Chave fora da config reference oficial. Conteúdo do usuário fora dos marcadores fica.
+// Bloco gerenciado: limites oficiais da config-reference. tool_output e auto_compact
+// estão marcados calibrar — a doc lista as chaves, não estes números.
+export function renderCodexManagedConfig() {
+  return [
+    CODEX_CONFIG_START,
+    '# vjp-harness 2.5.1 — limites modo enxuto (config-reference).',
+    '# NÃO grava chave de worktree (ausente da config-reference).',
+    '# calibrar — a doc define as chaves; estes números não vieram de uma fonte oficial',
+    'tool_output_token_limit = 25000',
+    'model_auto_compact_token_limit = 100000',
+    '',
+    '[agents]',
+    'max_concurrent_threads_per_session = 2',
+    '',
+    '[windows]',
+    'sandbox = "elevated"',
+    '',
+    '[features]',
+    'mcp_lazy_stdio_startup = true',
+    CODEX_CONFIG_END,
+    '',
+  ].join('\n');
+}
+
+// Substitui o bloco gerenciado (limites). Fora dos marcadores o texto do usuário fica.
+// Também remove o bloco antigo que gravava [features] worktrees.
 export function mergeCodexConfig(currentText) {
+  const managed = renderCodexManagedConfig();
   const raw = currentText == null ? '' : String(currentText);
-  if (!raw.trim()) return '';
+  if (!raw.trim()) return managed;
   const cur = raw.replace(/\r\n?/g, '\n');
   const i = cur.indexOf(CODEX_CONFIG_START);
   const j = i >= 0 ? cur.indexOf(CODEX_CONFIG_END, i) : -1;
-  if (i < 0 || j < 0) return ensureNl(cur);
-  const next = (cur.slice(0, i) + cur.slice(j + CODEX_CONFIG_END.length))
+  if (i < 0 || j < 0) return ensureNl(cur.replace(/\n*$/, '') + '\n\n' + managed);
+  const next = (cur.slice(0, i) + managed + cur.slice(j + CODEX_CONFIG_END.length))
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-  return next ? `${next}\n` : '';
+  return ensureNl(next);
 }
 
 export function sessionHookCommand(scriptRel, surface) {
@@ -173,7 +199,7 @@ export function renderCursorCliRule() {
     '',
     '- Codex: a worktree gerenciada fica em `$CODEX_HOME/worktrees` (detached HEAD). No app, a thread nova escolhe Worktree no compositor. O Maestro usa `.bsd/worktrees/<feature>` com branch própria. São checkouts diferentes. Mapa gerado: `.codex/vjp-cli.json`. A config reference oficial não lista `features.worktrees`; o instalador não grava essa chave.',
     '- AGY: comando `agy`. Gemini CLI de conta individual descontinuado em 18/06/2026. Gemini 4 Argon não é o default documentado; `/model` ou `agy --model="Gemini 4 Argon"` quando o plano permitir.',
-    '- Claude Code: plugins oficiais `claude-code-setup` e `receipts` (`@claude-plugins-official`) só entram se `claude` for >= 2.1.296. O hook SessionStart sugere auditoria periódica e não bloqueia.',
+    '- Claude Code: plugins oficiais `claude-code-setup` e `receipts` (`@claude-plugins-official`) só entram se `claude` for >= 2.1.346. O hook SessionStart sugere auditoria periódica e não bloqueia.',
     '- Headroom comprime tool output do Claude Code via proxy local. Não empilhe rtk, lean-ctx nem um segundo proxy. Não abaixe `autoCompactWindow` só porque o Headroom já comprimiu a ferramenta: o auto-compact resume o histórico, é outra camada.',
     '',
   ].join('\n');

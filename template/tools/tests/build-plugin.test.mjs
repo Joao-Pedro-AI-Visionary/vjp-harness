@@ -39,7 +39,7 @@ test('plano é determinístico e cobre manifesto, marketplace, regras, skills e 
     'plugins/vjp-harness/skills/prepush/SKILL.md',
     'plugins/vjp-harness/skills/test-gate/SKILL.md',
     'plugins/vjp-harness/agents/reviewer.md',
-    'plugins/vjp-harness/hooks/harness-guard.sh',
+    'plugins/vjp-harness/hooks/harness-guard.mjs',
     'plugins/vjp-harness/.mcp.json',
   ]) assert.ok(rel.includes(p), `falta ${p}`);
   const mcp = JSON.parse(a.find((o) => o.path.endsWith('.mcp.json')).content);

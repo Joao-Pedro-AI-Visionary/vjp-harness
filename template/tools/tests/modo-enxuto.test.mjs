@@ -7,9 +7,9 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
-test('versão 2.5.0 alinhada', () => {
+test('versão 2.5.1 alinhada', () => {
   const v = fs.readFileSync(path.join(REPO, 'VERSION'), 'utf8').trim();
-  assert.equal(v, '2.5.0');
+  assert.equal(v, '2.5.1');
   const man = JSON.parse(fs.readFileSync(path.join(REPO, 'core/manifest.json'), 'utf8'));
   assert.equal(man.version, v);
 });
@@ -19,10 +19,27 @@ test('mcp-global sem servidores', () => {
   assert.deepEqual(g.servers, {});
 });
 
-test('settings.template sem MCP global e sem proxy 3099', () => {
+test('settings.template sem MCP global, sem proxy 3099, com deny e sem bypass', () => {
   const s = JSON.parse(fs.readFileSync(path.join(REPO, 'machine/export/settings.template.json'), 'utf8'));
   assert.ok(!s.mcpServers);
   assert.ok(!s.env);
+  assert.equal(s.disableBypassPermissionsMode, true);
+  assert.notEqual(s.permissionMode, 'bypass');
+  assert.ok(s.permissions.deny.some((d) => /Read\(\*\*\/\.env/.test(d) || d.includes('Read(.env)')));
+  assert.ok(s.permissions.deny.some((d) => d.includes('rm -rf')));
+});
+
+test('perfis MCP e troca-modelo presentes', () => {
+  for (const f of ['front-qa.json', 'db.json', 'explorar.json', 'docs.json', 'planner.json', 'reviewer.json', 'nenhum.json']) {
+    assert.ok(fs.existsSync(path.join(REPO, 'machine/mcp/profiles', f)), f);
+  }
+  const front = JSON.parse(fs.readFileSync(path.join(REPO, 'machine/mcp/profiles/front-qa.json'), 'utf8'));
+  const chrome = JSON.parse(fs.readFileSync(path.join(REPO, 'machine/mcp/profiles/front-qa-chrome.json'), 'utf8'));
+  assert.ok(front.mcpServers.playwright);
+  assert.ok(!front.mcpServers['chrome-devtools']);
+  assert.ok(chrome.mcpServers['chrome-devtools']);
+  assert.ok(!chrome.mcpServers.playwright);
+  assert.ok(fs.existsSync(path.join(REPO, 'machine/bin/vjp-troca-modelo.mjs')));
 });
 
 test('scripts PowerShell do modo enxuto existem', () => {

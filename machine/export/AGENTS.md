@@ -1,5 +1,5 @@
 <!-- GERADO por sync-rules.js a partir de core/ (always-on) — não edite aqui: edite core/ e rode sync-rules. -->
-# V-JP Harness — Regras Globais (geradas de core/) — v2.5.0
+# V-JP Harness — Regras Globais (geradas de core/) — v2.5.1
 
 # V-JP Harness v2 — precedência e fonte única
 
@@ -101,7 +101,8 @@ Questiona **o que** se constrói e **por quê**. A revisão de código questiona
 - **Contrato-primeiro:** antes de back ou front, defina entrada, estado esperado e saída/persistência (endpoint, DTO, status). Back e front consomem o mesmo contrato.
 - **Spec-driven:** feature de verdade nasce de `specs/<feature>/spec.md` + `tasks.md`, executada pelas CLIs (Claude Code, Codex, AGY, Cursor) com os subagentes da fase.
 - **Headroom:** um proxy compartilhado opt-in (`vjp-cch.ps1`, :8790). Sem wrap por sessão.
-- **Cache de prompt:** regras/skills no **topo**; pedido, diff e logs no **fim**.
+- **Cache de prompt:** regras/skills no **topo**; pedido, diff e logs no **fim**. Prefira um modelo por sessão. Trocar no meio (`/model`) **é permitido** (cota/429) mas re-cacheia o histórico — use a skill `troca-modelo` (`.bsd/handoff.md` + sessão nova). MCP por perfil economiza **RAM e processos**, não tokens (tool search adia definições).
+- **Compactação:** `/clear` entre tarefas sem relação; no rewind, "Summarize from here" quando o início ainda importa. Heap ~2,5 GB: `claude --continue` em processo novo.
 - **Daemons** (CLIProxyAPI, :3099, Hermes, gstack browse, Regente): opt-in, off. Ver `machine/DAEMONS.md`.
 - **GBrain:** consulte `.gbrain/` antes de propor design. Decisão relevante vira ADR em `.gbrain/decisions.md`.
 
@@ -134,11 +135,11 @@ Vale para React, Next.js, Vite, Tailwind, shadcn/ui, design system, componentes,
 
 Dial decide quais rodam (`40`). `gates.js` consolida a definição de pronto do pipeline: `spec-presente`, `adr-presente`, `saida-aberta` e `determinismo` bloqueiam; `prova-viva` avisa, e quem barra o push é o `pre-push`.
 
-**R5 Browser e desktop.** E2E válido: `playwright test`. **Sem MCP global.** Perfis `machine/mcp/` (Playwright **ou** CDP; db; explorar; docs). Claude: `--strict-mcp-config` (`vjp-claude.ps1`). Codex: overlay `CODEX_HOME` (`vjp-codex.ps1`). Não automatize login/OAuth nem grave token.
+**R5 Browser e desktop.** E2E válido: `playwright test`. **Sem MCP global.** Perfis `machine/mcp/profiles/` (Playwright **ou** CDP; db; explorar; docs; planner/reviewer). Claude: `--strict-mcp-config` (`vjp-claude.mjs`). Codex: overlay `CODEX_HOME` (`vjp-codex.ps1`). Windows nativo: Claude **não** tem sandbox de Bash — `permissions.deny` no settings; nunca bypass. Codex: `windows.sandbox = "elevated"`. Não automatize login/OAuth nem grave token.
 
 **R6 Versões.** Proibido `@latest` em config, MCP e instalação: tudo pinado e verificável (`registry.json`, `--doctor`). Pesquisar a versão mais nova (Fase 3) é recomendado; o escolhido entra **pinado**.
 
-**R7 Arquivos de regra.** Gerados de `core/` por `sync-rules.js`: `AGENTS.md` (Codex, AGY, Cursor), `~/.codex/AGENTS.md`, `CLAUDE.md` (`@imports`), `~/.claude/HARNESS.md`, `~/.gemini/GEMINI.md`, `.agents/rules/`, `.cursor/rules/` e skills. Ninguém espelha à mão; `--check` acusa drift.
+**R7 Arquivos de regra.** Gerados de `core/` por `sync-rules.js`: `AGENTS.md` (Codex, AGY, Cursor — bundle), `HARNESS.md` (núcleo curto ≤200 linhas), `.claude/rules/` com `paths:` (resto moved, nada apagado), `CLAUDE.md` (`@imports`), `~/.gemini/GEMINI.md`, `.agents/rules/`, `.cursor/rules/` e skills. Ninguém espelha à mão; `--check` acusa drift.
 
 **R8 Git e remoto.** Push, branch remota, PR, merge, issue e comentário **só com autorização explícita**. Antes de push, rode `/prepush` (fetch+rebase, segredos, suíte) e revalide após integrar o remoto; nenhum check pendente. Sem force push, `reset --hard` nem limpeza de branch compartilhada sem autorização. Commits rastreáveis: `[jp] feat|fix|refactor|docs|test: …`.
 
@@ -170,7 +171,7 @@ O Dial também dosa o protocolo de projeto novo; a tabela Fase × nível fica na
 - [ ] Contrato declarado: entrada, estado esperado, saída/persistência. Sem contrato, paro e defino.
 - [ ] Spec/tasks existem para feature de verdade (`specs/<feature>/`).
 - [ ] Plano de paralelismo e worktree segue R1/R2 (o padrão é 1 executor + 1 revisor).
-- [ ] APIs e versões conferidas na doc ou no código local (nada inventado, nada `@latest`).
+- [ ] APIs e versões conferidas na doc ou no código local (nada inventado; `@latest` é proibido).
 - [ ] Teste falhando escrito primeiro (TDD), salvo classe `config` ou autorização.
 
 ## Checklist — antes de concluir

@@ -90,7 +90,7 @@ test('CLI subprocess: segundo consume-run denega (aceitação)', () => {
 });
 
 test('stop-typecheck.sh nunca chama --reset no test-budget', () => {
-  const hook = fs.readFileSync(new URL('../../../machine/hooks/stop-typecheck.sh', import.meta.url), 'utf8');
+  const hook = fs.readFileSync(new URL('../../../machine/hooks/stop-typecheck.mjs', import.meta.url), 'utf8');
   assert.equal(/test-budget\.js\b[^\n]*--reset/.test(hook), false);
   assert.match(hook, /NÃO chama --reset|test-budget intacto|não toca no test-budget/i);
 });

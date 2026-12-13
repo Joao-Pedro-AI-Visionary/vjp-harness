@@ -1,5 +1,30 @@
 {
     "model":  "claude-sonnet-5-5",
+    "permissionMode": "default",
+    "disableBypassPermissionsMode": true,
+    "permissions": {
+        "deny": [
+            "Read(.env)",
+            "Read(.env.*)",
+            "Read(**/.env*)",
+            "Edit(.env)",
+            "Edit(.env.*)",
+            "Edit(**/.env*)",
+            "Read(.git/**)",
+            "Edit(.git/**)",
+            "Read(**/*.pem)",
+            "Edit(**/*.pem)",
+            "Read(**/id_rsa)",
+            "Read(**/id_ed25519)",
+            "Read(**/id_*)",
+            "Bash(rm -rf *)",
+            "Bash(del /s *)",
+            "Bash(rd /s *)",
+            "Bash(format *)",
+            "Bash(git push --force *)",
+            "Bash(git push -f *)"
+        ]
+    },
     "hooks":  {
                   "PreToolUse":  [
                                      {
@@ -7,7 +32,7 @@
                                          "hooks":  [
                                                        {
                                                            "type":  "command",
-                                                           "command":  "bash %USERPROFILE%/.harness/machine/hooks/harness-guard.sh",
+                                                           "command":  "node %USERPROFILE%/.harness/machine/hooks/harness-guard.mjs",
                                                            "statusMessage":  "Guard V-JP: conferindo .harness/…"
                                                        }
                                                    ]

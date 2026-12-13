@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import {
   applyModels,
+  recommendMidSessionHandoff,
   checkAgentSources,
   claudeModel,
   codexModel,
@@ -83,6 +84,15 @@ test('render Cursor não leva cacheTtl; Codex leva model e effort', () => {
   assert.match(codex, /model = "gpt-6-luna"/);
   assert.match(codex, /model_reasoning_effort = "high"/);
   assert.equal(codex.includes('cacheTtl'), false);
+});
+
+test('troca no meio da sessão é recomendação de handoff, nunca bloqueio', () => {
+  const r = recommendMidSessionHandoff('claude-sonnet-5-5', 'claude-haiku-5-5');
+  assert.equal(r.block, false);
+  assert.equal(r.switch, true);
+  assert.equal(r.recommendHandoff, true);
+  assert.match(r.reason, /handoff/);
+  assert.equal(recommendMidSessionHandoff('claude-sonnet-5-5', 'claude-sonnet-5-5').switch, false);
 });
 
 test('apply grava as três CLIs e o Claude conserva o cache de 1h', () => {

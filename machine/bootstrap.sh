@@ -38,9 +38,21 @@ export PATH="$HOME/.bun/bin:$PATH"
 echo "bun: $(bun --version)"
 
 # ---------------------------------------------------------------- claude code
-step "3/8 Claude Code"
+step "3/8 Claude Code (>= 2.1.346) e Codex (>= 0.177.4)"
 have claude || npm install -g @anthropic-ai/claude-code
-echo "claude: $(claude --version)"
+echo "claude: $(claude --version 2>/dev/null || echo ausente)"
+if have codex; then echo "codex: $(codex --version 2>/dev/null || true)"; else echo "codex: ausente"; fi
+if [ -f "$HERE/../template/tools/cli-surfaces.js" ]; then
+  CLAUDE_VER="$(claude --version 2>/dev/null || true)" CODEX_VER="$(codex --version 2>/dev/null || true)" \
+  node --input-type=module -e "
+    import { versionAtLeast, CLAUDE_MIN_VERSION, CODEX_MIN_VERSION } from 'file://$HERE/../template/tools/cli-surfaces.js';
+    const cv = process.env.CLAUDE_VER || '';
+    if (!versionAtLeast(cv, CLAUDE_MIN_VERSION)) console.error('AVISO: Claude Code abaixo de ' + CLAUDE_MIN_VERSION + '. Atual: ' + cv);
+    const xv = process.env.CODEX_VER || '';
+    if (!xv) console.error('AVISO: Codex CLI ausente — mínimo ' + CODEX_MIN_VERSION);
+    else if (!versionAtLeast(xv, CODEX_MIN_VERSION)) console.error('AVISO: Codex CLI abaixo de ' + CODEX_MIN_VERSION + '. Atual: ' + xv);
+  " || true
+fi
 
 # ---------------------------------------------------------------- headroom
 # Compressor de Contexto (substitui o RTK desde a v1.22.0). Proxy local por sessão:

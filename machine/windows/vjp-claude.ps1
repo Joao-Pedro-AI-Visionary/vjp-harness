@@ -14,7 +14,7 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $root = Split-Path -Parent $here
-$mcp = Join-Path $root 'mcp'
+$mcp = Join-Path $root 'mcp\profiles'
 $map = @{
   'nenhum'            = 'nenhum.json'
   'none'              = 'nenhum.json'
@@ -24,9 +24,11 @@ $map = @{
   'db'                = 'db.json'
   'explorar'          = 'explorar.json'
   'docs'              = 'docs.json'
+  'planner'           = 'planner.json'
+  'reviewer'          = 'reviewer.json'
 }
 if (-not $map.ContainsKey($Perfil)) {
-  Write-Error "perfil desconhecido: $Perfil (nenhum | front-qa | front-qa-chrome | db | explorar | docs)"
+  Write-Error "perfil desconhecido: $Perfil (nenhum | front-qa | front-qa-chrome | db | explorar | docs | planner | reviewer)"
   exit 2
 }
 $cfg = Join-Path $mcp $map[$Perfil]

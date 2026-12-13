@@ -1,4 +1,4 @@
-# Harness JP — Replicação de Máquina (v2.5.0)
+# Harness JP — Replicação de Máquina (v2.5.1)
 
 > Alvo **2026-12-13**: Windows nativo (PowerShell, `%UserProfile%\.harness`). Claude Code e Codex no Windows.
 > WSL foi desinstalado na máquina do João — nota curta em [`windows/NOTA-WSL.md`](./windows/NOTA-WSL.md).
@@ -52,5 +52,6 @@ Hooks: PreToolUse Write|Edit → `harness-guard.sh` em `%UserProfile%\.harness\m
 
 ## Changelog deste pacote (recente)
 
+- **2026-12-13 (v2.5.1)** — Rodada X (Adotar já): mínimos Claude 2.1.346 / Codex 0.177.4, MCP em `profiles/`, hooks Node, limites Codex, permissions.deny, HARNESS curto + `.claude/rules/`, compact, skill `troca-modelo` (handoff, sem bloquear `/model`).
 - **2026-12-13 (v2.5.0)** — Modo enxuto Windows nativo: teto 2, MCP por perfil, daemons opt-in, Headroom compartilhado, Ollama via `setx`/User env, instalador `%UserProfile%\.harness`. Sem `.wslconfig`.
 - Histórico anterior (v1.22–v2.4, RTK→Headroom, fonte única `core/`): ver `CHANGELOG.md` e o git log. Snapshot antigo de 2026-06-12 (WSL2) está superado.

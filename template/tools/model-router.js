@@ -7,7 +7,11 @@
  * - Claude Code: `model` + `experimental.cacheTtl` — code.claude.com/docs/en/sub-agents
  *   e code.claude.com/docs/en/prompt-caching. v2.3.1 (João 21/11/2026): execução em
  *   `claude-sonnet-5-5`, tarefas simples (triagem, logs) em `claude-haiku-5-5`, e
- *   `claude-opus-5-5` só no review final. Sempre o ID completo, nunca alias (opus/sonnet/haiku
+ *   `claude-opus-5-5` só no review (subagent, sessão própria). Trocar o modelo da
+ *   sessão pai no meio é permitido (cota/429 — o João precisa terminar a tarefa);
+ *   é caro (prompt-caching.md: o próximo turno relê o prefixo). Recomendação: skill
+ *   `troca-modelo` (handoff em .bsd/handoff.md + sessão nova). Nunca bloquear /model.
+ *   Sempre o ID completo, nunca alias (opus/sonnet/haiku
  *   mudam de versão sozinhos) e nunca Fable. Cache 1h só no frontmatter do subagente
  *   (não no settings global: `subagentPromptCacheTtl` vale para TODOS e ainda ganha do frontmatter).
  *   Se o log do Claude mostrar cota/limite/429, a etapa é relançada no AGY com
@@ -85,6 +89,30 @@ export const CLI_MODELS = {
 };
 
 export const CLAUDE_CACHE_TTL = '1h';
+
+/**
+ * Recomendação de cache (nunca bloqueio).
+ * Preferir sessão nova + skill troca-modelo. /model na sessão ativa é válido se a cota acabou.
+ */
+export const SESSION_MODEL_POLICY = {
+  lockAtStart: false,
+  midSessionSwitch: 'recommend-handoff',
+  block: false,
+  handoffSkill: 'troca-modelo',
+  handoffFile: '.bsd/handoff.md',
+};
+
+export function recommendMidSessionHandoff(activeModel, requestedModel) {
+  if (!activeModel || !requestedModel || activeModel === requestedModel) {
+    return { switch: false, block: false };
+  }
+  return {
+    switch: true,
+    block: false,
+    recommendHandoff: true,
+    reason: 'troca na mesma sessão re-cacheia o histórico; grave .bsd/handoff.md (skill troca-modelo) e abra sessão nova. /model nesta sessão permanece permitido.',
+  };
+}
 
 export const AGY_MODEL = {
   applied: false,

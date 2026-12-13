@@ -1,0 +1,9 @@
+{
+  "_comment": "front-qa via chrome-devtools (CDP). NÃO carregue junto com Playwright — 1 browser por vez (R1).",
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@1.10.1"]
+    }
+  }
+}

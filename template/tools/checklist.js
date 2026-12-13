@@ -3,13 +3,14 @@
  * Checklist OK/FALTA/AVISO. install.sh (via verify.js) e bsd.js --doctor/--check.
  * Não imprime valor de env. Correções conferidas (out/2026): code.claude.com/docs/en/setup,
  * developers.openai.com/codex/cli e /codex/environment-variables, antigravity.google/docs/cli/install,
- * cursor.com/docs/cli/installation, registry.json. CLIs sem mínimo pinado. postgres-mcp sem --version.
+ * cursor.com/docs/cli/installation, registry.json. Claude >= 2.1.346, Codex >= 0.177.4. postgres-mcp sem --version.
  * Plugins: diretórios de skill — não há flag não-interativa verificada para listar.
  */
 import fs from 'fs';
 import path from 'path';
 import { spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
+import { CLAUDE_MIN_VERSION, CODEX_MIN_VERSION, versionAtLeast } from './cli-surfaces.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -186,15 +187,45 @@ export function evaluateChecklist(probes, { strict = false, pins } = {}) {
     ['cli-agy', 'Antigravity CLI', 'agy', ['--version'], 'agy'],
     ['cli-cursor', 'Cursor CLI', 'agent', ['--version'], 'cursor'],
   ];
+  const minCli = { 'cli-claude': CLAUDE_MIN_VERSION, 'cli-codex': CODEX_MIN_VERSION };
   for (const [id, name, bin, args, fixId] of clis) {
     const hit = cmdVersion(probes, bin, args);
+    const min = minCli[id];
     if (!hit.ok) {
-      push({ id, name, status: STATUS.AVISO, detail: 'ausente — mínimo não pinado no registry; a doc oficial só define --version', fix: fixFor(fixId, platform) });
+      push({
+        id, name, status: STATUS.AVISO,
+        detail: min ? `ausente — mínimo ${min}` : 'ausente — mínimo não pinado no registry; a doc oficial só define --version',
+        fix: fixFor(fixId, platform),
+      });
     } else if (!hit.parsed) {
       push({ id, name, status: STATUS.AVISO, version: hit.line || null, detail: 'respondeu, mas a versão não foi parseada', fix: fixFor(fixId, platform) });
+    } else if (min && !versionAtLeast(hit.parsed.join('.'), min)) {
+      push({
+        id, name, status: STATUS.AVISO, version: hit.line,
+        detail: `abaixo do mínimo ${min} (changelog oficial)`,
+        fix: fixFor(fixId, platform),
+      });
     } else {
-      push({ id, name, status: STATUS.OK, version: hit.line, detail: 'mínimo não pinado no registry' });
+      push({
+        id, name, status: STATUS.OK, version: hit.line,
+        detail: min ? `mínimo ${min}` : 'mínimo não pinado no registry',
+      });
     }
+  }
+
+  const codexToml = path.join(probes.home, '.codex', 'config.toml');
+  let tomlText = '';
+  if (typeof probes.readFile === 'function') {
+    try { tomlText = probes.readFile(codexToml) || ''; } catch { tomlText = ''; }
+  } else if (probes.exists(codexToml)) {
+    try { tomlText = fs.readFileSync(codexToml, 'utf8'); } catch { tomlText = ''; }
+  }
+  if (/\bservice_tier\s*=/.test(tomlText)) {
+    push({
+      id: 'codex-service-tier', name: 'Codex service_tier', status: STATUS.AVISO,
+      detail: 'service_tier presente em config.toml — a doc mapeia fast→priority; o “2x” do X não foi verificado',
+      fix: 'remova service_tier do config.toml se não foi pedido',
+    });
   }
 
   const headroomFix = `uv tool install --python 3.13 "headroom-ai[proxy,code]==${p.headroom}"`;
